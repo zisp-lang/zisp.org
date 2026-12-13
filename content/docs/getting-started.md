@@ -31,7 +31,7 @@ zisp builds and runs on Linux and macOS. Windows is not supported.
 ### Clone and build
 
 ```sh
-git clone https://github.com/gdonald/zisp
+git clone https://github.com/zisp-lang/zisp
 cd zisp
 zig build -Doptimize=ReleaseFast
 ```

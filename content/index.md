@@ -9,5 +9,5 @@ It has a [bytecode compiler](/docs/bytecode), a [generational garbage collector]
 [condition system with restarts](/docs/conditions), a [C foreign function interface](/docs/ffi), and [fasl](/docs/fasl-format) and [image files](/docs/image-format).
 
 It runs on [Linux](https://kernel.org/){target=_blank rel=noopener} and [macOS](https://www.apple.com/macos/){target=_blank rel=noopener}, builds for [WebAssembly](/docs/wasm) under [WASI](https://wasi.dev/){target=_blank rel=noopener} and [in the browser](/docs/wasm-interop),
-and [embeds in a Zig program](/docs/embedding). [CI](https://github.com/gdonald/zisp/actions){target=_blank rel=noopener} runs the [ansi-test suite](/docs/ansi-test) on every commit and
+and [embeds in a Zig program](/docs/embedding). [CI](https://github.com/zisp-lang/zisp/actions){target=_blank rel=noopener} runs the [ansi-test suite](/docs/ansi-test) on every commit and
 compares each result with [SBCL](https://www.sbcl.org/){target=_blank rel=noopener} and [CLISP](https://clisp.sourceforge.io/){target=_blank rel=noopener}.
