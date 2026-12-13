@@ -8,7 +8,8 @@ toc: true
 `defstruct` is a macro in `src/lisp/prelude.lisp`. A structure without
 `:type` becomes a heap object of a `structure-class` whose name is the
 structure's name, with a constructor, a predicate, a copier and one
-accessor per slot. Each accessor has a `setf` expander.
+accessor per slot. Each accessor of a slot that is not `:read-only` has
+a `setf` expander.
 
 ## Defining a structure
 
@@ -51,19 +52,29 @@ accessor given something other than its structure signals a
 
 ### Slot options
 
-zisp records a slot's `:type` and does not check it, in the constructor
-or in `setf`. It accepts `:read-only` and still defines a `setf` for the
-slot, so a read-only slot can be written. The standard leaves both cases
-undefined. Code that relies on a check gets none in zisp.
+The constructor checks each value against its slot's `:type`, and so
+does `setf` on the accessor. A mismatch signals a `type-error`. A
+`:read-only` slot has no `setf` function, so `setf` on its accessor
+signals `undefined-function`:
 
 ```lisp
 (make-bin :qty "many")
-; => #S(BIN :LABEL NIL :QTY "many" :ZONE :A)
+; type-error: "many" is not of type INTEGER.
 
 (let ((b (make-bin :label "A-12")))
-  (setf (bin-zone b) :b)
-  b)
-; => #S(BIN :LABEL "A-12" :QTY 0 :ZONE :B)
+  (setf (bin-zone b) :b))
+; undefined-function: The function (SETF BIN-ZONE) is undefined.
+```
+
+### Documentation
+
+A string before the slots is the structure's documentation, under both
+the `structure` and the `type` documentation types:
+
+```lisp
+(defstruct crate "A shipping crate." weight)
+(documentation 'crate 'structure)   ; => "A shipping crate."
+(documentation 'crate 'type)        ; => "A shipping crate."
 ```
 
 ## defstruct options
@@ -179,7 +190,8 @@ Including a name that is not a structure is an error:
 
 With `:type list` or `:type vector` the structure is a plain list or
 vector. No class is defined, and without `:named` there is no
-predicate. `:named` puts the structure name in the first element.
+predicate. `:named` puts the structure name in the first element. Slot
+types are not checked, and a `:read-only` slot has no `setf` expander.
 
 ```lisp
 (defstruct (vpoint (:type vector)) x y)
