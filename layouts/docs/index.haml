@@ -1,0 +1,15 @@
+.doc-layout.container
+  %aside.doc-sidebar
+    != render(:partial<docnav>)
+  %article.doc-article
+    %nav.doc-crumbs{'aria-label' => 'Breadcrumb'}
+      %span= heading
+    %h1.doc-title The zisp manual
+    %p.doc-lede
+      Every page of the manual, in reading order.
+    %ul.doc-index
+      - for posts -> $entry
+        %li
+          %a{href: "#{$entry<url>}"}= $entry<title>
+          - if $entry<description>
+            %span.doc-index-note= $entry<description>

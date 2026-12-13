@@ -1,0 +1,45 @@
+%footer.site-footer
+  .container
+    .footer-grid
+      .footer-brand
+        %a.brand{href: '/'}
+          %span.brand-mark{'aria-hidden' => 'true'}
+            :plain
+              <svg viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 7 L23 7 L9 25 L23 25" stroke="#f5cb5c" stroke-width="2.6"/>
+                <path d="M5 9 Q3 16 5 23" stroke="#cfdbd5" stroke-width="2.2"/>
+                <path d="M27 9 Q29 16 27 23" stroke="#cfdbd5" stroke-width="2.2"/>
+              </svg>
+          %span.brand-name
+            :plain
+              z<b>isp</b>
+        %p A Common Lisp implementation written in Zig. Open source under the MIT License.
+      %div
+        %h4 Get started
+        %ul
+          %li
+            %a{href: '/#install'} Install
+          %li
+            %a{href: '/docs/cli'} Command line
+          %li
+            %a{href: '/docs'} Documentation
+      %div
+        %h4 Project
+        %ul
+          %li
+            %a{href: 'https://github.com/gdonald/zisp', rel: 'noopener', target: '_blank'} GitHub
+          %li
+            %a{href: 'https://github.com/gdonald/zisp/issues', rel: 'noopener', target: '_blank'} Issue tracker
+          %li
+            %a{href: 'https://ziglang.org/', rel: 'noopener', target: '_blank'} Zig
+          %li
+            %a{href: 'https://www.lispworks.com/documentation/HyperSpec/Front/', rel: 'noopener', target: '_blank'} Common Lisp HyperSpec
+    .footer-bottom
+      %span
+        :plain
+          &copy;
+        %span{data: {year: True}} 2026
+        \ zisp.org
+      %span
+        Built with
+        %a{href: 'https://blogin.dev/', rel: 'noopener', target: '_blank'} Blogin

@@ -1,0 +1,653 @@
+---
+title: "The EXT package"
+slug: ext
+order: 9
+description: "Every symbol the EXTENSIONS package exports, with what each does and an example run through zisp."
+toc: true
+---
+What zisp adds to the standard for programs to call is exported from the
+package `EXTENSIONS`, nicknamed `EXT`. `COMMON-LISP-USER` uses it, so
+`(gc)` and `(quit)` read there without a prefix. `COMMON-LISP` holds the
+same symbols internally, so the implementation's own Lisp sources name
+them unqualified too. [Packages](/docs/packages) describes the layout.
+
+## The package and its symbols
+
+The package exports 31 symbols:
+
+```lisp
+(let ((names '()))
+  (do-external-symbols (symbol "EXT") (push (symbol-name symbol) names))
+  (format t "~{~A~^ ~}~%" (sort names #'string<)))
+```
+
+```
+%RANDOM-STATE-FROM-WORDS %WALK-HEAP *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC MAKE-WEAK-POINTER QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER-VALUE WEAK-POINTERP
+```
+
+```lisp
+(package-nicknames "EXTENSIONS")                    ; => ("EXT")
+(find-symbol "SAVE-IMAGE" "COMMON-LISP-USER")       ; => SAVE-IMAGE, :INHERITED
+(find-symbol "GC" "COMMON-LISP")                    ; => GC, :INTERNAL
+(eq 'gc 'ext:gc)                                    ; => T
+```
+
+The foreign function interface, the metaobject protocol and the Zig
+compile-time interface are not in `EXT`. Each has a package of its own:
+
+```lisp
+(mapcar #'package-nicknames (list "ZISP-FFI" "ZISP-MOP" "ZISP-ZIG"))
+; => (("FFI") ("MOP") ("ZIG"))
+```
+
+[The FFI](/docs/ffi), [CLOS](/docs/clos) and
+[comptime Lisp](/docs/comptime-lisp) cover those.
+
+Two names start with `%`. They are exported because printed or saved
+data refers to them, not because a program is expected to call them.
+
+Each example below is a top-level form in a file passed to
+`zisp -q --batch --load`, unless a shell session is shown.
+
+## Images
+
+### `ext:save-image` *path*
+
+Writes everything the session holds to the file *path* and returns `T`.
+`zisp --image path` starts a later session from that file instead of
+from the boot sources. *path* must be a string. Variable values,
+function definitions and the current settings of variables such as
+`ext:*evaluator-mode*` all come back. [Image format](/docs/image-format)
+describes the file, and [the command line](/docs/cli) the `--image`
+option.
+
+`stock.lisp`:
+
+```lisp
+(defvar *stock* (list :bolts 120 :nuts 340 :washers 75))
+(defun stock-of (item) (getf *stock* item))
+(setf ext:*evaluator-mode* :compile)
+(ext:save-image "stock.zimg")
+```
+
+```sh
+$ zisp -q --batch --load stock.lisp
+$ zisp -q --image stock.zimg --batch --eval '(stock-of :washers)' --eval 'ext:*evaluator-mode*'
+75
+:COMPILE
+```
+
+A pathname is refused, and a directory that does not exist is a file
+error:
+
+```lisp
+(handler-case (ext:save-image #p"stock.zimg") (type-error (e) (type-of e)))
+; => TYPE-ERROR
+(handler-case (ext:save-image "/no/such/directory/stock.zimg")
+  (file-error (e) (type-of e)))
+; => FILE-ERROR
+```
+
+A build without file system code (see [embedding](/docs/embedding))
+leaves `ext:save-image` undefined.
+
+### `ext:%walk-heap` *root*
+
+Walks everything reachable from *root* with the collector's marker, the
+same walk `ext:save-image` makes, and returns two values: how many
+objects it reached, not counting what is reachable only through a
+symbol, and how many symbols. A list of two strings and a vector is three
+conses and three other objects, ending in `NIL`:
+
+```lisp
+(defvar *order* (list "bolts" "nuts" (vector 12 40 6)))
+(multiple-value-list (ext:%walk-heap *order*))           ; => (6 1)
+(multiple-value-list (ext:%walk-heap (list 'bolts 'nuts))) ; => (2 3)
+(multiple-value-list (ext:%walk-heap 42))                ; => (0 0)
+```
+
+## The collector
+
+[The collector](/docs/gc) describes the generations, the nursery, and
+what a minor and a major collection each cover.
+
+### `ext:gc` &optional *ignored*
+
+Asks for a collection and returns `T`. The collection runs once the
+evaluator is next back at a top-level form, which is the point where
+every live value is known to the root scan. A collection asked for this
+way is always a major one. The optional argument is accepted and
+ignored.
+
+`room` prints a summary to `*standard-output*` as well as returning its
+figures, so the helper below sends that summary nowhere:
+
+```lisp
+(gc)                                                ; => T
+(defun figure (name)
+  (let ((*standard-output* (make-broadcast-stream)))
+    (getf (room) name)))
+(defun collect-now () (gc) (figure :collections))
+(defvar *before* (figure :collections))
+(- (collect-now) *before*)                          ; => 0
+(- (figure :collections) *before*)                  ; => 1
+(handler-case (gc :full :now) (program-error (e) (type-of e)))
+; => PROGRAM-ERROR
+```
+
+The call inside `collect-now` counts no collection, since the
+collection has not run yet. The next top-level form sees it.
+
+### `ext:*gc-trigger*`
+
+How many bytes may be handed out between collections. A collection also
+starts once the nursery has handed out its budget, whichever comes
+first. The default is 8388608 (8 MB). A smaller value collects more
+often:
+
+```lisp
+(defparameter *gc-trigger* 262144)
+(defvar *start* (figure :collections))
+(dotimes (i 200000) (cons i i))
+(- (figure :collections) *start*)                   ; => 4
+```
+
+The same loop at the default trigger runs 2 collections.
+
+### `ext:*gc-nursery-bytes*`
+
+How many bytes the nursery may hand out. Zero turns the nursery off, so
+every allocation goes to the tenured space and every collection marks
+and sweeps. The variable is unbound in a fresh session, and the nursery
+then holds 1048576 bytes, which `room` reports as `:nursery-capacity`.
+A value is read at the next collection. A negative value or a
+non-integer is ignored, and making the variable unbound again keeps the
+last size it set:
+
+```lisp
+(boundp '*gc-nursery-bytes*)                        ; => NIL
+(figure :nursery-capacity)                          ; => 1048576
+(defparameter *gc-nursery-bytes* 524288)
+(gc)
+(figure :nursery-capacity)                          ; => 524288
+(defparameter *gc-nursery-bytes* -1)
+(gc)
+(figure :nursery-capacity)                          ; => 524288
+(makunbound '*gc-nursery-bytes*)
+(gc)
+(figure :nursery-capacity)                          ; => 524288
+```
+
+[The collector](/docs/gc) has an example with the nursery turned off.
+
+### `ext:*gc-major-floor*`
+
+The smallest tenured space, in bytes, that a major collection is started
+for on its own. Below it, only minor collections run unless `(gc)` asks
+for one. The default is 1048576 (1 MB). This file keeps 60 lists of
+20000 conses alive:
+
+```lisp
+(defparameter *gc-major-floor* 100000000)
+(defvar *kept* nil)
+(defvar *majors* (figure :major-collections))
+(dotimes (i 30) (push (make-list 20000 :initial-element i) *kept*))
+(dotimes (i 30) (push (make-list 20000 :initial-element i) *kept*))
+(- (figure :major-collections) *majors*)            ; => 0
+```
+
+Without the `defparameter`, the same file runs 2 major collections.
+
+### `ext:*gc-verbose*`
+
+When true, each collection prints the live bytes and how many bytes it
+reclaimed. The default is `NIL`. `readings.lisp`:
+
+```lisp
+(defvar *readings* (make-list 50000 :initial-element 21.5))
+(setq *readings* nil)
+(setf *gc-verbose* t)
+(gc)
+(setf *gc-verbose* nil)
+```
+
+```sh
+$ zisp -q --batch --load readings.lisp
+;; GC: 1258704 bytes live, 559000 reclaimed
+```
+
+## Weak pointers and finalization
+
+[The collector](/docs/gc) describes how a collection breaks a weak
+pointer and when a finalizer runs.
+
+### `ext:make-weak-pointer` *object*
+
+Returns a weak pointer to *object*: a reference the collector does not
+follow, so it does not keep *object* alive.
+
+### `ext:weak-pointer-value` *weak-pointer*
+
+Returns two values: the object and `T` while the pointer still refers to
+it, `NIL` and `NIL` once a collection has reclaimed it. The second value
+tells a broken pointer from one made to `NIL`. A fixnum or other
+immediate value is never reclaimed. The first `(gc)` below copies the
+list out of the nursery, and the second reclaims it:
+
+```lisp
+(defvar *readings* (list 18.5 19.0 21.5))
+(defvar *to-readings* (ext:make-weak-pointer *readings*))
+(multiple-value-list (ext:weak-pointer-value *to-readings*))
+; => ((18.5 19.0 21.5) T)
+(setq *readings* nil)
+(gc)
+(gc)
+(multiple-value-list (ext:weak-pointer-value *to-readings*))
+; => (NIL NIL)
+(multiple-value-list (ext:weak-pointer-value (ext:make-weak-pointer nil)))
+; => (NIL T)
+(multiple-value-list (ext:weak-pointer-value (ext:make-weak-pointer 42)))
+; => (42 T)
+(handler-case (ext:weak-pointer-value '(18.5)) (type-error (e) (type-of e)))
+; => TYPE-ERROR
+```
+
+### `ext:weak-pointerp` *object*
+
+Returns `T` for a weak pointer and `NIL` for anything else. zisp has no
+type name for weak pointers, so `type-of` reports `ATOM`:
+
+```lisp
+(defvar *pointer* (ext:make-weak-pointer "inventory.csv"))
+(list (ext:weak-pointerp *pointer*) (ext:weak-pointerp "inventory.csv"))
+; => (T NIL)
+(type-of *pointer*)                                 ; => ATOM
+```
+
+### `ext:finalize` *object* *function*
+
+Registers *function*, called with no arguments, to run once *object* has
+been reclaimed, and returns *object*. The registration holds *object*
+through a weak pointer. A function that closes over *object* would keep
+it alive, so a finalizer closes over what it needs instead. *function*
+must be a function object: a symbol naming one is a type error.
+
+### `ext:cancel-finalization` *object*
+
+Removes every finalizer registered for *object*. Returns `T` when there
+was one and `NIL` when there was none.
+
+```lisp
+(defvar *closed* '())
+(defun note-closed () (push :inventory *closed*))
+(defun note-orders () (push :orders *closed*))
+(defvar *inventory* (list :file "inventory.csv"))
+(defvar *orders* (list :file "orders.csv"))
+(ext:finalize *inventory* #'note-closed)            ; => (:FILE "inventory.csv")
+(ext:finalize *orders* #'note-orders)
+(ext:finalize *orders* #'note-orders)
+(ext:cancel-finalization *orders*)                  ; => T
+(ext:cancel-finalization *orders*)                  ; => NIL
+(setq *inventory* nil *orders* nil)
+(gc)
+(gc)
+*closed*                                            ; => (:INVENTORY)
+(handler-case (ext:finalize (list 1) 'note-closed) (type-error (e) (type-of e)))
+; => TYPE-ERROR
+```
+
+## Debugging and introspection
+
+### `ext:backtrace`
+
+Returns the calls in progress, innermost first, each as
+`(name position arguments)`. The name is a string, or `NIL` for an
+anonymous function. The position is `(file line column)` where the call
+was written, or `NIL` where that was not recorded. Taken from a debugger
+hook or the debugger, it starts at the call that signaled.
+[Conditions](/docs/conditions) has an example of that case.
+
+`stock-check.lisp` prints each frame with the file name shortened:
+
+```lisp
+(defun reorder-level (item)
+  (mapcar (lambda (frame)
+            (destructuring-bind (name (file line column) arguments) frame
+              (list name (file-namestring file) line column arguments)))
+          (ext:backtrace)))
+(defun check-stock (item) (let ((frames (reorder-level item))) frames))
+(check-stock "nuts")
+; => (("REORDER-LEVEL" "stock-check.lisp" 6 41 ("nuts"))
+;     ("CHECK-STOCK" "stock-check.lisp" 7 8 ("nuts")))
+(ext:backtrace)                                     ; => NIL
+```
+
+A call in tail position replaces its caller's frame, so that caller is
+not in the list. That is why `check-stock` binds the result before
+returning it.
+
+### `ext:*tco-frame-counter*`
+
+A symbol macro that expands to the number of calls in progress. A call in
+tail position replaces its caller's frame, so a tail-recursive loop keeps
+the count where it started:
+
+```lisp
+(defun depth-at (n)
+  (if (= n 0) ext:*tco-frame-counter* (let ((depth (depth-at (1- n)))) depth)))
+(defun count-down (n)
+  (if (= n 0) ext:*tco-frame-counter* (count-down (1- n))))
+(list (depth-at 0) (depth-at 3))                    ; => (1 4)
+(list (count-down 0) (count-down 100000))           ; => (1 1)
+(macroexpand-1 'ext:*tco-frame-counter*)            ; => (COMMON-LISP::%FRAME-COUNT), T
+```
+
+### `ext:conditionp` *object*
+
+Returns `T` for a condition object and `NIL` for anything else, a
+condition class included.
+
+### `ext:find-condition-class` *name* &optional (*errorp* `t`)
+
+Returns the class *name* names when it is a condition type. Otherwise it
+signals an error, or returns `NIL` when *errorp* is false.
+
+### `ext:condition-type-name` *condition*
+
+Returns the name of the condition's class.
+
+```lisp
+(define-condition low-stock (warning) ((item :initarg :item :reader low-stock-item)))
+(ext:conditionp (make-condition 'low-stock :item "nuts"))  ; => T
+(ext:conditionp "nuts")                                    ; => NIL
+(ext:conditionp (find-class 'low-stock))                   ; => NIL
+(ext:find-condition-class 'low-stock)
+; => #<COMMON-LISP::CONDITION-CLASS LOW-STOCK>
+(ext:find-condition-class 'hash-table nil)                 ; => NIL
+(handler-case (ext:find-condition-class 'hash-table) (error (e) (princ-to-string e)))
+; => "HASH-TABLE does not name a condition type."
+(ext:condition-type-name (make-condition 'low-stock :item "nuts"))
+; => LOW-STOCK
+(handler-case (/ 1 0) (error (e) (ext:condition-type-name e)))
+; => DIVISION-BY-ZERO
+(handler-case (car 5) (error (e) (ext:condition-type-name e)))
+; => TYPE-ERROR
+```
+
+### `ext:fasl-version-error`
+
+A condition type, a subtype of `file-error`. `load` signals it for a
+compiled file whose major version or instruction set is not the one this
+zisp writes, before anything in the file runs.
+[FASL format](/docs/fasl-format) describes the header. `old.zfasl` is a
+fasl of `(defun c->f (c) (+ 32 (* 9/5 c)))` with its major version byte
+changed to 2:
+
+```lisp
+(handler-case (load "old.zfasl")
+  (ext:fasl-version-error (e) (list (type-of e) (typep e 'file-error))))
+; => (FASL-VERSION-ERROR T)
+(fboundp 'c->f)                                     ; => NIL
+(handler-case (load "old.zfasl")
+  (ext:fasl-version-error (e) (file-error-pathname e)))
+; => NIL
+```
+
+The condition does not carry the file's pathname, so
+`file-error-pathname` returns `NIL`.
+
+## The compiler
+
+[Bytecode](/docs/bytecode) describes the compiler these variables
+control, and [optimize levels](/docs/optimize-levels) the declarations it
+reads.
+
+### `ext:*evaluator-mode*`
+
+`:interpret` by default. When it is `:compile`, `eval`, `load` and the
+REPL compile each top-level form and call the result. Any other value
+interprets. `load` binds it to `:compile` while it reads a fasl that
+`compile-file` wrote as text.
+
+```lisp
+ext:*evaluator-mode*                                ; => :INTERPRET
+(setf ext:*evaluator-mode* :compile)
+(defun pallet-weight (boxes) (* boxes 18))
+(compiled-function-p #'pallet-weight)               ; => T
+(setf ext:*evaluator-mode* :interpret)
+(defun crate-weight (boxes) (* boxes 6))
+(compiled-function-p #'crate-weight)                ; => NIL
+(let ((ext:*evaluator-mode* :compile))
+  (compiled-function-p (eval '(lambda (boxes) (* boxes 4)))))
+; => T
+```
+
+### `ext:*derive-function-types*`
+
+`NIL` by default. When true, a call to a compiled global function is
+typed by the result type the compiler derived for that function, and the
+result is checked against it. It is off by default because a global
+function can be redefined to return something else.
+
+```lisp
+(defun shelf-count () 48)
+(compile 'shelf-count)
+(setf ext:*derive-function-types* t)
+(defun twice-shelf () (+ (shelf-count) (shelf-count)))
+(compile 'twice-shelf)
+(disassemble 'twice-shelf)
+(twice-shelf)                                       ; => 96
+```
+
+```listing
+Disassembly of TWICE-SHELF
+0 required, 0 optional, 0 locals
+    0  CALL_GLOBAL 0 0 single 0  ; constant 0
+    3  CHECK_TYPE 1  ; constant 1
+    4  CALL_GLOBAL 0 0 single 1  ; constant 0
+    7  CHECK_TYPE 1  ; constant 1
+    8  ADD_FIXNUMS
+    9  RETURN
+Constants:
+    0  SHELF-COUNT
+    1  (INTEGER 48 48)
+```
+
+With the variable left `NIL`, the same function compiles to a generic
+add with no checks:
+
+```listing
+Disassembly of TWICE-SHELF
+0 required, 0 optional, 0 locals
+    0  CALL_GLOBAL 0 0 single 0  ; constant 0
+    3  CALL_GLOBAL 0 0 single 1  ; constant 0
+    6  ADD
+    7  RETURN
+Constants:
+    0  SHELF-COUNT
+```
+
+## Files and the process
+
+### `ext:delete-directory` *pathspec*
+
+Removes an empty directory and returns `T`. A directory that is missing
+or not empty is a `file-error`. *pathspec* may be a string or a
+pathname. A build without file system code leaves it undefined.
+
+```lisp
+(ensure-directories-exist "reports/2026/")
+(ext:delete-directory "reports/2026/")              ; => T
+(null (probe-file "reports/2026/"))                 ; => T
+(handler-case (ext:delete-directory "reports/2026/") (file-error (e) (type-of e)))
+; => FILE-ERROR
+(with-open-file (out "reports/summary.txt" :direction :output :if-exists :supersede)
+  (write-line "total 42" out))
+(handler-case (ext:delete-directory "reports/") (file-error (e) (type-of e)))
+; => FILE-ERROR
+(delete-file "reports/summary.txt")
+(ext:delete-directory #p"reports/")                 ; => T
+```
+
+### `ext:quit` &optional (*code* 0)
+
+### `ext:exit` &optional (*code* 0)
+
+Both end the session with exit status *code*, an integer from 0 to 255.
+They unwind the stack, so `unwind-protect` cleanup forms run. Another
+value is a type error and the session continues. The examples are shell
+sessions, since each ends the process:
+
+```sh
+$ zisp -q --batch --eval '(quit 3)'; echo $?
+3
+$ zisp -q --batch --eval '(exit)'; echo $?
+0
+$ zisp -q --batch --eval '(handler-case (quit 256) (type-error (e) (type-of e)))'; echo $?
+TYPE-ERROR
+0
+$ zisp -q --batch --eval '(unwind-protect (quit 2) (print :cleanup))'; echo $?
+
+:CLEANUP 2
+```
+
+## Strings and iteration
+
+### `ext:unicode-upcase` *string-designator*
+
+### `ext:unicode-downcase` *string-designator*
+
+### `ext:unicode-capitalize` *string-designator*
+
+Return a new string with Unicode's full case mappings applied, where one
+character can become several. `string-upcase` and its siblings map one
+character to one, as the standard requires. Downcasing applies the
+final sigma rule. Capitalizing upcases the first cased character of each
+word and downcases the rest. A symbol or a character is accepted as a
+string designator. [Strings](/docs/strings) covers the standard
+functions.
+
+```lisp
+(list (ext:unicode-upcase "straße") (string-upcase "straße"))
+; => ("STRASSE" "STRAßE")
+(list (ext:unicode-downcase "ΟΔΟΣ") (string-downcase "ΟΔΟΣ"))
+; => ("οδος" "οδοσ")
+(length (ext:unicode-downcase "İ"))                 ; => 2
+(ext:unicode-capitalize "émile zola")               ; => "Émile Zola"
+(list (ext:unicode-upcase 'bolts) (ext:unicode-upcase #\ß))
+; => ("BOLTS" "SS")
+(handler-case (ext:unicode-upcase 42) (type-error (e) (type-of e)))
+; => TYPE-ERROR
+```
+
+A character in any Unicode letter category is alphabetic, so it starts or
+continues a word. The digraph `ǆ` capitalizes to its capital form:
+
+```lisp
+(list (ext:unicode-capitalize "ǆemal") (alpha-char-p (char "ǆemal" 0)))
+; => ("Ǆemal" T)
+```
+
+### `ext:dohash` ((*key* *value* *table* &optional *result*) &body *body*)
+
+Runs *body* once for each entry of *table*, with *key* and *value* bound
+to it, inside a block named `NIL`, and returns *result*. *result* is
+evaluated with *key* and *value* bound to `NIL`. The order of the entries
+is the order `maphash` visits them. [Hash tables](/docs/hash-tables)
+covers the tables themselves.
+
+```lisp
+(defvar *stock* (make-hash-table :test 'equal))
+(setf (gethash "bolts" *stock*) 120
+      (gethash "nuts" *stock*) 340
+      (gethash "washers" *stock*) 75)
+(let ((total 0))
+  (dohash (item count *stock* total)
+    (declare (ignore item))
+    (incf total count)))                            ; => 535
+(dohash (item count *stock*)
+  (when (< count 100) (return item)))               ; => "washers"
+(macroexpand-1 '(dohash (item count table total) (incf total count)))
+; => (BLOCK NIL
+;     (MAPHASH (LAMBDA (ITEM COUNT) (DECLARE (IGNORABLE ITEM COUNT)) (INCF TOTAL COUNT)) TABLE)
+;     (LET ((ITEM NIL) (COUNT NIL)) (DECLARE (IGNORABLE ITEM COUNT)) TOTAL))
+```
+
+## Reader support
+
+### `ext:quasiquote`, `ext:unquote`, `ext:unquote-splicing`
+
+The reader turns a backquote, a comma and `,@` into lists headed by these
+three symbols, and `quasiquote` is the special form that builds the
+result. [Macros](/docs/macros) and [the reader](/docs/reader) cover
+backquote. Writing the forms out by hand gives the same result as the
+backquote syntax:
+
+```lisp
+(read-from-string "`(restock ,item ,@counts)")
+; => (QUASIQUOTE (RESTOCK (UNQUOTE ITEM) (UNQUOTE-SPLICING COUNTS)))
+(let ((item :nuts) (counts '(10 20)))
+  (ext:quasiquote (restock (ext:unquote item) (ext:unquote-splicing counts))))
+; => (RESTOCK :NUTS 10 20)
+```
+
+All three are `fboundp`, but `special-operator-p` returns `NIL` for
+them. A comma outside a backquote is a reader error, and an `unquote`
+form outside a `quasiquote` is a program error:
+
+```lisp
+(list (fboundp 'ext:quasiquote) (special-operator-p 'ext:quasiquote))
+; => (T NIL)
+(handler-case (read-from-string ",item") (reader-error (e) (type-of e)))
+; => READER-ERROR
+(handler-case (ext:unquote 1) (program-error (e) (type-of e)))
+; => PROGRAM-ERROR
+```
+
+### `ext:%random-state-from-words` *w0* *w1* *w2* *w3*
+
+Makes a random state from the four 64-bit words of its generator's state.
+A random state printed readably prints as a `#.` call to this function,
+so reading it back gives a state that produces the same numbers. Each
+word must be a non-negative integer that fits in 64 bits.
+[The printer](/docs/printer) covers `*print-readably*`.
+
+```lisp
+(defvar *state* (make-random-state nil))
+(defvar *text* (let ((*print-readably* t)) (prin1-to-string *state*)))
+*text*
+; => "#.(EXT:%RANDOM-STATE-FROM-WORDS 13427138726665231378. 10951416562768319906. 547884882614564774. 6105718208382522275.)"
+(defvar *restored* (read-from-string *text*))
+(list (random 1000 *state*) (random 1000 *state*) (random 1000 *state*))
+; => (674 933 141)
+(list (random 1000 *restored*) (random 1000 *restored*) (random 1000 *restored*))
+; => (674 933 141)
+(random-state-p (ext:%random-state-from-words 1 2 3 4))   ; => T
+(handler-case (ext:%random-state-from-words 1 2 3 -4) (type-error (e) (type-of e)))
+; => TYPE-ERROR
+```
+
+## Special variables
+
+These are the special variables zisp adds. Each is read where it is
+used, so a `setf` or `defparameter` takes effect at the next collection,
+compilation or top-level form.
+
+| Variable | Controls | Default | Covered in |
+|---|---|---|---|
+| `ext:*gc-trigger*` | Bytes handed out between collections | 8388608 | [The collector](/docs/gc) |
+| `ext:*gc-nursery-bytes*` | Size of the nursery, 0 turns it off | Unbound (the nursery holds 1048576) | [The collector](/docs/gc) |
+| `ext:*gc-major-floor*` | Smallest tenured space a major collection starts for on its own | 1048576 | [The collector](/docs/gc) |
+| `ext:*gc-verbose*` | Whether each collection prints what it reclaimed | `NIL` | [The collector](/docs/gc) |
+| `ext:*evaluator-mode*` | `:compile` compiles each top-level form, anything else interprets | `:INTERPRET` | [Bytecode](/docs/bytecode) |
+| `ext:*derive-function-types*` | Whether calls to compiled global functions are typed by their derived result type | `NIL` | [Bytecode](/docs/bytecode) |
+| `ext:*tco-frame-counter*` | A symbol macro, not a variable: the number of calls in progress | Computed on each read | [Conditions](/docs/conditions) |
+
+`ext:*gc-nursery-bytes*` is the only one unbound in a fresh session:
+
+```lisp
+(list *gc-trigger* *gc-major-floor* *gc-verbose*)   ; => (8388608 1048576 NIL)
+(boundp '*gc-nursery-bytes*)                        ; => NIL
+(list ext:*evaluator-mode* ext:*derive-function-types*)
+; => (:INTERPRET NIL)
+```

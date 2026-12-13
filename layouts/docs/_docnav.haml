@@ -1,0 +1,227 @@
+%nav.doc-nav{'aria-label' => 'Manual'}
+  %h4.doc-nav-group Getting started
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/getting-started'
+        %a.current{href: '/docs/getting-started'} Getting started
+      - else
+        %a{href: '/docs/getting-started'} Getting started
+    %li
+      - if url() eq '/docs/guide-command-line-tool'
+        %a.current{href: '/docs/guide-command-line-tool'} Guide: a command-line tool
+      - else
+        %a{href: '/docs/guide-command-line-tool'} Guide: a command-line tool
+    %li
+      - if url() eq '/docs/guide-c-library'
+        %a.current{href: '/docs/guide-c-library'} Guide: calling a C library
+      - else
+        %a{href: '/docs/guide-c-library'} Guide: calling a C library
+    %li
+      - if url() eq '/docs/guide-web-page'
+        %a.current{href: '/docs/guide-web-page'} Guide: zisp in a web page
+      - else
+        %a{href: '/docs/guide-web-page'} Guide: zisp in a web page
+    %li
+      - if url() eq '/docs/guide-saved-image'
+        %a.current{href: '/docs/guide-saved-image'} Guide: saving an image
+      - else
+        %a{href: '/docs/guide-saved-image'} Guide: saving an image
+  %h4.doc-nav-group Using zisp
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/cli'
+        %a.current{href: '/docs/cli'} Command-line interface
+      - else
+        %a{href: '/docs/cli'} Command-line interface
+    %li
+      - if url() eq '/docs/environment'
+        %a.current{href: '/docs/environment'} The environment
+      - else
+        %a{href: '/docs/environment'} The environment
+    %li
+      - if url() eq '/docs/packages'
+        %a.current{href: '/docs/packages'} Packages
+      - else
+        %a{href: '/docs/packages'} Packages
+    %li
+      - if url() eq '/docs/ext'
+        %a.current{href: '/docs/ext'} The EXT package
+      - else
+        %a{href: '/docs/ext'} The EXT package
+  %h4.doc-nav-group The language
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/reader'
+        %a.current{href: '/docs/reader'} The reader
+      - else
+        %a{href: '/docs/reader'} The reader
+    %li
+      - if url() eq '/docs/printer'
+        %a.current{href: '/docs/printer'} The printer
+      - else
+        %a{href: '/docs/printer'} The printer
+    %li
+      - if url() eq '/docs/format'
+        %a.current{href: '/docs/format'} format
+      - else
+        %a{href: '/docs/format'} format
+    %li
+      - if url() eq '/docs/numbers'
+        %a.current{href: '/docs/numbers'} Numbers
+      - else
+        %a{href: '/docs/numbers'} Numbers
+    %li
+      - if url() eq '/docs/sequences'
+        %a.current{href: '/docs/sequences'} Sequences
+      - else
+        %a{href: '/docs/sequences'} Sequences
+    %li
+      - if url() eq '/docs/arrays'
+        %a.current{href: '/docs/arrays'} Arrays
+      - else
+        %a{href: '/docs/arrays'} Arrays
+    %li
+      - if url() eq '/docs/strings'
+        %a.current{href: '/docs/strings'} Strings
+      - else
+        %a{href: '/docs/strings'} Strings
+    %li
+      - if url() eq '/docs/hash-tables'
+        %a.current{href: '/docs/hash-tables'} Hash tables
+      - else
+        %a{href: '/docs/hash-tables'} Hash tables
+    %li
+      - if url() eq '/docs/structures'
+        %a.current{href: '/docs/structures'} Structures
+      - else
+        %a{href: '/docs/structures'} Structures
+    %li
+      - if url() eq '/docs/loop'
+        %a.current{href: '/docs/loop'} LOOP
+      - else
+        %a{href: '/docs/loop'} LOOP
+    %li
+      - if url() eq '/docs/streams'
+        %a.current{href: '/docs/streams'} Streams and files
+      - else
+        %a{href: '/docs/streams'} Streams and files
+    %li
+      - if url() eq '/docs/macros'
+        %a.current{href: '/docs/macros'} Macros
+      - else
+        %a{href: '/docs/macros'} Macros
+    %li
+      - if url() eq '/docs/conditions'
+        %a.current{href: '/docs/conditions'} Conditions
+      - else
+        %a{href: '/docs/conditions'} Conditions
+    %li
+      - if url() eq '/docs/clos'
+        %a.current{href: '/docs/clos'} CLOS
+      - else
+        %a{href: '/docs/clos'} CLOS
+  %h4.doc-nav-group Foreign code
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/ffi'
+        %a.current{href: '/docs/ffi'} Foreign function interface
+      - else
+        %a{href: '/docs/ffi'} Foreign function interface
+    %li
+      - if url() eq '/docs/ffi-callbacks'
+        %a.current{href: '/docs/ffi-callbacks'} Callbacks
+      - else
+        %a{href: '/docs/ffi-callbacks'} Callbacks
+    %li
+      - if url() eq '/docs/comptime-lisp'
+        %a.current{href: '/docs/comptime-lisp'} Lisp macros that run Zig comptime
+      - else
+        %a{href: '/docs/comptime-lisp'} Lisp macros that run Zig comptime
+  %h4.doc-nav-group Embedding and WebAssembly
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/embedding'
+        %a.current{href: '/docs/embedding'} Embedding zisp
+      - else
+        %a{href: '/docs/embedding'} Embedding zisp
+    %li
+      - if url() eq '/docs/wasm'
+        %a.current{href: '/docs/wasm'} WebAssembly
+      - else
+        %a{href: '/docs/wasm'} WebAssembly
+    %li
+      - if url() eq '/docs/wasm-interop'
+        %a.current{href: '/docs/wasm-interop'} JavaScript interop
+      - else
+        %a{href: '/docs/wasm-interop'} JavaScript interop
+  %h4.doc-nav-group The compiler
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/bytecode'
+        %a.current{href: '/docs/bytecode'} Bytecode
+      - else
+        %a{href: '/docs/bytecode'} Bytecode
+    %li
+      - if url() eq '/docs/optimize-levels'
+        %a.current{href: '/docs/optimize-levels'} Optimize levels
+      - else
+        %a{href: '/docs/optimize-levels'} Optimize levels
+    %li
+      - if url() eq '/docs/fasl-format'
+        %a.current{href: '/docs/fasl-format'} FASL format
+      - else
+        %a{href: '/docs/fasl-format'} FASL format
+    %li
+      - if url() eq '/docs/image-format'
+        %a.current{href: '/docs/image-format'} Image format
+      - else
+        %a{href: '/docs/image-format'} Image format
+    %li
+      - if url() eq '/docs/codegen-ir'
+        %a.current{href: '/docs/codegen-ir'} Compiler IR
+      - else
+        %a{href: '/docs/codegen-ir'} Compiler IR
+    %li
+      - if url() eq '/docs/codegen-backend'
+        %a.current{href: '/docs/codegen-backend'} Native code backend
+      - else
+        %a{href: '/docs/codegen-backend'} Native code backend
+  %h4.doc-nav-group The runtime
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/tagging'
+        %a.current{href: '/docs/tagging'} Value tagging
+      - else
+        %a{href: '/docs/tagging'} Value tagging
+    %li
+      - if url() eq '/docs/gc'
+        %a.current{href: '/docs/gc'} The collector
+      - else
+        %a{href: '/docs/gc'} The collector
+    %li
+      - if url() eq '/docs/bignum-impl'
+        %a.current{href: '/docs/bignum-impl'} Bignums
+      - else
+        %a{href: '/docs/bignum-impl'} Bignums
+    %li
+      - if url() eq '/docs/float-printing'
+        %a.current{href: '/docs/float-printing'} Printing floats
+      - else
+        %a{href: '/docs/float-printing'} Printing floats
+    %li
+      - if url() eq '/docs/condition-bootstrap'
+        %a.current{href: '/docs/condition-bootstrap'} Conditions as classes
+      - else
+        %a{href: '/docs/condition-bootstrap'} Conditions as classes
+    %li
+      - if url() eq '/docs/perf-baseline'
+        %a.current{href: '/docs/perf-baseline'} Performance baseline
+      - else
+        %a{href: '/docs/perf-baseline'} Performance baseline
+  %h4.doc-nav-group Compliance
+  %ul.doc-nav-list
+    %li
+      - if url() eq '/docs/ansi-test'
+        %a.current{href: '/docs/ansi-test'} ansi-test
+      - else
+        %a{href: '/docs/ansi-test'} ansi-test

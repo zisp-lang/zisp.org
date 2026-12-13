@@ -1,0 +1,250 @@
+:plain
+
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <h1><span class="accent">Common Lisp</span><br>written in <span class="accent-2">Zig</span>.</h1>
+.hero-lede
+  != body
+:plain
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">
+              Install
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="/docs">Read the manual</a>
+          </div>
+        </div>
+
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots"><span></span><span></span><span></span></span>
+            <span class="terminal-title">shapes.<span class="accent">lisp</span></span>
+          </div>
+          <div class="terminal-body"><code>(defclass point ()
+      ((x :initarg :x :reader x)
+       (y :initarg :y :reader y)))
+
+    (defgeneric norm (p))
+
+    (defmethod norm ((p point))
+      (sqrt (+ (* (x p) (x p)) (* (y p) (y p)))))
+
+    (defun fact (n)
+      (if (&lt; n 2) 1 (* n (fact (1- n)))))
+
+    (format t "~A~%" (norm (make-instance 'point :x 3 :y 4)))
+    (format t "~A~%" (fact 25))
+    (format t "~A~%" (handler-case (/ 1 0)
+                       (division-by-zero () :caught)))</code></div>
+          <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+            <span class="terminal-title prompt">zisp shapes.lisp</span>
+          </div>
+          <div class="terminal-body" style="padding-top: .8rem;"><code>5.0
+    15511210043330985984000000
+    CAUGHT</code></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">// examples</div>
+          <h2>Examples</h2>
+          <p>Four short programs and what zisp prints when it runs them.</p>
+        </div>
+
+        <div class="example-grid">
+          <div class="example reveal">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">words.<span class="accent">lisp</span></span>
+              </div>
+              <div class="terminal-body"><code>(let ((counts (make-hash-table :test 'equal)))
+      (dolist (word '("bolt" "nut" "bolt" "washer" "nut" "bolt"))
+        (incf (gethash word counts 0)))
+      (maphash (lambda (word n) (format t "~A ~D~%" word n))
+               counts))</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title prompt">zisp words.lisp</span>
+              </div>
+              <div class="terminal-body" style="padding-top: .8rem;"><code>bolt 3
+    nut 2
+    washer 1</code></div>
+            </div>
+            <a class="example-link" href="/docs/hash-tables">Read about hash tables →</a>
+          </div>
+
+          <div class="example reveal">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">area.<span class="accent">lisp</span></span>
+              </div>
+              <div class="terminal-body"><code>(defclass circle () ((r :initarg :r)))
+    (defclass square () ((side :initarg :side)))
+
+    (defgeneric area (shape))
+    (defmethod area ((c circle))
+      (* pi (expt (slot-value c 'r) 2)))
+    (defmethod area ((s square))
+      (expt (slot-value s 'side) 2))
+
+    (dolist (shape (list (make-instance 'circle :r 1)
+                         (make-instance 'square :side 3)))
+      (format t "~A ~,2F~%"
+              (class-name (class-of shape)) (area shape)))</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title prompt">zisp area.lisp</span>
+              </div>
+              <div class="terminal-body" style="padding-top: .8rem;"><code>CIRCLE 3.14
+    SQUARE 9.00</code></div>
+            </div>
+            <a class="example-link" href="/docs/clos">Read about CLOS →</a>
+          </div>
+
+          <div class="example reveal">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">counts.<span class="accent">lisp</span></span>
+              </div>
+              <div class="terminal-body"><code>(defun parse-count (text)
+      (restart-case (or (parse-integer text :junk-allowed t)
+                        (error "not a count: ~S" text))
+        (use-zero () 0)))
+
+    (handler-bind ((error (lambda (c)
+                            (format t "skipped: ~A~%" c)
+                            (invoke-restart 'use-zero))))
+      (format t "~S~%" (mapcar #'parse-count '("12" "n/a" "7"))))</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title prompt">zisp counts.lisp</span>
+              </div>
+              <div class="terminal-body" style="padding-top: .8rem;"><code>skipped: not a count: "n/a"
+    (12 0 7)</code></div>
+            </div>
+            <a class="example-link" href="/docs/conditions">Read about conditions and restarts →</a>
+          </div>
+
+          <div class="example reveal">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">libc.<span class="accent">lisp</span></span>
+              </div>
+              <div class="terminal-body"><code>(use-package "FFI")
+    (defcfun "strlen" :size-t (s :string))
+    (defcfun "atoi" :int (s :string))
+    (defcfun "toupper" :int (c :int))
+
+    (format t "~D~%" (strlen "héllo"))
+    (format t "~D~%" (atoi "42 boxes"))
+    (format t "~A~%" (code-char (toupper (char-code #\q))))
+    (format t "~D~%" (foreign-funcall "abs" :int -3 :int))</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title prompt">zisp libc.lisp</span>
+              </div>
+              <div class="terminal-body" style="padding-top: .8rem;"><code>6
+    42
+    Q
+    3</code></div>
+            </div>
+            <a class="example-link" href="/docs/ffi">Read about the foreign function interface →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">// the implementation</div>
+          <h2>What zisp has.</h2>
+          <p>Each part has a page in the manual.</p>
+        </div>
+
+        <div class="card-grid">
+          <a class="card reveal" href="/docs/bytecode">
+            <div class="card-icon">λ</div>
+            <h3>Bytecode compiler</h3>
+            <p><code>compile</code> and <code>compile-file</code> turn functions into bytecode for a stack VM, with call caches and the four <code>optimize</code> qualities.</p>
+            <span class="card-link">Read about the compiler →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/gc">
+            <div class="card-icon">♻</div>
+            <h3>Generational collector</h3>
+            <p>A copying nursery, a tenured space with a card table, weak pointers, and finalization.</p>
+            <span class="card-link">Read about the collector →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/clos">
+            <div class="card-icon">#&lt;</div>
+            <h3>CLOS</h3>
+            <p>Classes, metaobjects, generic functions, method combinations, and class redefinition, written in Lisp over a few runtime objects.</p>
+            <span class="card-link">Read about CLOS →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/conditions">
+            <div class="card-icon">!</div>
+            <h3>Conditions and restarts</h3>
+            <p>Condition types are CLOS classes. Errors raised inside the implementation become conditions a handler can catch.</p>
+            <span class="card-link">Read about conditions →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/ffi">
+            <div class="card-icon">C</div>
+            <h3>C foreign functions</h3>
+            <p>Call C functions with CFFI's names, read and write foreign memory, define structures, and pass Lisp callbacks to C.</p>
+            <span class="card-link">Call some C →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/wasm">
+            <div class="card-icon">≋</div>
+            <h3>WebAssembly</h3>
+            <p>A <code>wasm32-wasi</code> build for WASI hosts, and a <code>wasm32-freestanding</code> REPL for the browser that calls JavaScript through <code>js:call</code>.</p>
+            <span class="card-link">Run it in a browser →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/image-format">
+            <div class="card-icon">▤</div>
+            <h3>Fasls and images</h3>
+            <p><code>compile-file</code> writes fasls that <code>load</code> reads without the source, and <code>ext:save-image</code> saves a whole session to start from later.</p>
+            <span class="card-link">Read about images →</span>
+          </a>
+
+          <a class="card reveal" href="/docs/ansi-test">
+            <div class="card-icon">✓</div>
+            <h3>ansi-test in CI</h3>
+            <p>The ansi-test suite runs with every note switched on, and CI fails when zisp fails a test that SBCL and CLISP both pass.</p>
+            <span class="card-link">Read about compliance →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">// install</div>
+          <h2>Build it from source.</h2>
+          <p>zisp needs Zig 0.17.1 and runs on Linux and macOS.</p>
+        </div>
+
+        <div class="code" data-lang="shell">
+          <pre><code>git clone https://github.com/gdonald/zisp
+    cd zisp
+    zig build -Doptimize=ReleaseFast
+    zig-out/bin/zisp</code></pre>
+        </div>
+
+        <p style="margin-top: 1.2rem;">
+          <code>zig-out/bin/zisp</code> with no arguments starts the REPL.
+          <a href="/docs/cli">Command-line interface</a> lists the options for evaluating forms,
+          loading files, and running scripts.
+        </p>
+      </div>
+    </section>
