@@ -664,7 +664,13 @@ pub const Op = enum(u8) {
     /// How many operand words follow the instruction word.
     pub fn extraWords(op: Op) usize {
         return switch (op) {
-            .enter_block, .enter_tagbody, .enter_errors, .key_arg, .check_list_keys, .call_global => 2,
+            .enter_block,
+            .enter_tagbody,
+            .enter_errors,
+            .key_arg,
+            .check_list_keys,
+            .call_global,
+            => 2,
             .make_closure, .call, .enter_catch, .enter_cleanup, .unwind => 1,
             .optional_arg, .check_keys, .jump_if_atom, .proclaim, .jump_if_bound => 1,
             .list_key => 3,

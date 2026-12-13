@@ -38,7 +38,9 @@ The two C versions, from `tests/codegen/tak.c`:
 
 ```
 static value tak_boxed(value x, value y, value z) {
-    int less = (IS_FIXNUM(x) && IS_FIXNUM(y)) ? (int64_t)y < (int64_t)x : generic_less(y, x) != NIL;
+    int less = (IS_FIXNUM(x) && IS_FIXNUM(y))
+        ? (int64_t)y < (int64_t)x
+        : generic_less(y, x) != NIL;
     if (!less) return z;
     value x1 = IS_FIXNUM(x) ? x - FIXNUM(1) : generic_decrement(x);
     value y1 = IS_FIXNUM(y) ? y - FIXNUM(1) : generic_decrement(y);
@@ -51,7 +53,9 @@ static value tak_boxed(value x, value y, value z) {
 
 static int64_t tak_unboxed(int64_t x, int64_t y, int64_t z) {
     if (!(y < x)) return z;
-    return tak_unboxed(tak_unboxed(x - 1, y, z), tak_unboxed(y - 1, z, x), tak_unboxed(z - 1, x, y));
+    return tak_unboxed(tak_unboxed(x - 1, y, z),
+                       tak_unboxed(y - 1, z, x),
+                       tak_unboxed(z - 1, x, y));
 }
 ```
 

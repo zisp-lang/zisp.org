@@ -96,7 +96,8 @@ minimum, and exits 1 when there is something to order:
     (format nil "~D-~2,'0D-~2,'0D ~2,'0D:~2,'0D:~2,'0D UTC" year month day hour minute second)))
 
 (defun reorder-lines (items minimum)
-  "One line for each item below MINIMUM: its SKU, name, supplier, quantity to order, and lead time."
+  "One line for each item below MINIMUM: its SKU, name, supplier, quantity to order,
+and lead time."
   (loop for item in items
         for entry = (gethash (getf item :sku) *catalog*)
         when (< (getf item :quantity) minimum)
@@ -118,7 +119,8 @@ minimum, and exits 1 when there is something to order:
     (if lines
         (dolist (line lines)
           (destructuring-bind (sku name supplier quantity days) line
-            (format t "~8A ~20A order ~5D from ~15A ~D days~%" sku name quantity supplier days)))
+            (format t "~8A ~20A order ~5D from ~15A ~D days~%"
+                    sku name quantity supplier days)))
         (format t "nothing to reorder~%"))
     (quit (if lines 1 0))))
 ```
@@ -193,7 +195,12 @@ The catalog, its source and the compiled functions are all there
 without loading anything:
 
 ```sh
-$ zisp -q --image reorder.zimg --batch --eval '*catalog-source*' --eval '(hash-table-count *catalog*)' --eval '(gethash "P-01234" *catalog*)' --eval '(gethash "Q-1" *catalog*)' --eval '(compiled-function-p (function main))'
+$ zisp -q --image reorder.zimg --batch \
+    --eval '*catalog-source*' \
+    --eval '(hash-table-count *catalog*)' \
+    --eval '(gethash "P-01234" *catalog*)' \
+    --eval '(gethash "Q-1" *catalog*)' \
+    --eval '(compiled-function-p (function main))'
 ("catalog.csv" 4005934952)
 4005
 (:SUPPLIER "Wurth" :LEAD-DAYS 2 :REORDER-QUANTITY 275)

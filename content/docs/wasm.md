@@ -159,7 +159,8 @@ const zisp = globalThis.loadZisp(globalThis.zispWasm);
 function evaluate() {
   const text = input.value;
   const result = zisp.evaluate(text);
-  transcript.textContent += text.trim().split("\n").map((line) => "> " + line).join("\n") + "\n" + result.output;
+  const echoed = text.trim().split("\n").map((line) => "> " + line).join("\n");
+  transcript.textContent += echoed + "\n" + result.output;
   transcript.scrollTop = transcript.scrollHeight;
 }
 

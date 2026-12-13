@@ -34,7 +34,10 @@ readers, writers and accessors are generic functions, and a slot's
 
 ```lisp
 (macroexpand-1 '(define-condition late-shipment () ((days :initarg :days))))
-;; => (PROGN (DEFCLASS LATE-SHIPMENT (CONDITION) ((DAYS :INITARG :DAYS)) (:METACLASS COMMON-LISP::CONDITION-CLASS)) (QUOTE LATE-SHIPMENT))
+;; => (PROGN
+;;      (DEFCLASS LATE-SHIPMENT (CONDITION) ((DAYS :INITARG :DAYS))
+;;        (:METACLASS COMMON-LISP::CONDITION-CLASS))
+;;      (QUOTE LATE-SHIPMENT))
 
 (define-condition stock-low (warning)
   ((sku :initarg :sku :reader stock-low-sku))
@@ -65,7 +68,14 @@ nil before `print-object` runs, which is how they get the report.
 (macroexpand-1 '(define-condition stock-low (warning)
                   ((sku :initarg :sku :reader stock-low-sku))
                   (:report "Stock is low.")))
-;; => (PROGN (DEFCLASS STOCK-LOW (WARNING) ((SKU :INITARG :SKU :READER STOCK-LOW-SKU)) (:METACLASS COMMON-LISP::CONDITION-CLASS)) (DEFMETHOD PRINT-OBJECT ((COMMON-LISP::%CONDITION STOCK-LOW) COMMON-LISP::%STREAM) (IF *PRINT-ESCAPE* (CALL-NEXT-METHOD) (WRITE-STRING "Stock is low." COMMON-LISP::%STREAM))) (QUOTE STOCK-LOW))
+;; => (PROGN
+;;      (DEFCLASS STOCK-LOW (WARNING) ((SKU :INITARG :SKU :READER STOCK-LOW-SKU))
+;;        (:METACLASS COMMON-LISP::CONDITION-CLASS))
+;;      (DEFMETHOD PRINT-OBJECT ((COMMON-LISP::%CONDITION STOCK-LOW) COMMON-LISP::%STREAM)
+;;        (IF *PRINT-ESCAPE*
+;;            (CALL-NEXT-METHOD)
+;;            (WRITE-STRING "Stock is low." COMMON-LISP::%STREAM)))
+;;      (QUOTE STOCK-LOW))
 
 (prin1-to-string (make-condition 'stock-low))   ; => "#<STOCK-LOW>"
 (princ-to-string (make-condition 'stock-low))   ; => "Stock is low."

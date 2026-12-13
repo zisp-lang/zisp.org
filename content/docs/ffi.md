@@ -177,7 +177,8 @@ the C heap, and `foreign-free` gives it back to the allocator it came from:
 (with-allocator (scratch)
   (let ((cells (foreign-alloc :int :count 1000)))
     (dotimes (index 1000) (setf (mem-aref cells :int index) index))
-    (loop for index below 1000 sum (mem-aref cells :int index))))   ; => 499500, and the cells are freed
+    (loop for index below 1000 sum (mem-aref cells :int index))))
+;; => 499500, and the cells are freed
 ```
 
 ```lisp

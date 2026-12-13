@@ -56,7 +56,10 @@ An empty field comes back as an empty string, including one after a
 trailing comma:
 
 ```sh
-$ zisp -q --batch --load inventory.lisp --eval '(split-fields "B-1042, Hex bolt M6x20 ,120,15")' --eval '(split-fields "one")' --eval '(split-fields "a,,b,")'
+$ zisp -q --batch --load inventory.lisp \
+    --eval '(split-fields "B-1042, Hex bolt M6x20 ,120,15")' \
+    --eval '(split-fields "one")' \
+    --eval '(split-fields "a,,b,")'
 ("B-1042" "Hex bolt M6x20" "120" "15")
 ("one")
 ("a" "" "b" "")
@@ -94,7 +97,10 @@ An item is a property list. The `:report` function is what `princ`
 prints for the condition:
 
 ```sh
-$ zisp -q --batch --load inventory.lisp --eval '(parse-item "B-1042,Hex bolt M6x20,120,15" 2)' --eval '(handler-case (parse-item "B-1042,Hex bolt,12O,15" 7) (bad-line (c) (princ-to-string c)))'
+$ zisp -q --batch --load inventory.lisp \
+    --eval '(parse-item "B-1042,Hex bolt M6x20,120,15" 2)' \
+    --eval '(handler-case (parse-item "B-1042,Hex bolt,12O,15" 7)
+              (bad-line (c) (princ-to-string c)))'
 (:SKU "B-1042" :NAME "Hex bolt M6x20" :QUANTITY 120 :CENTS 15)
 "line 7 does not read as SKU,NAME,QUANTITY,CENTS: \"B-1042,Hex bolt,12O,15\""
 ```
@@ -119,7 +125,9 @@ The `12O` in the second line has a letter O where a zero belongs.
 ```
 
 ```sh
-$ zisp -q --batch --load inventory.lisp --eval '(length (read-inventory "inventory.csv"))' --eval '(first (read-inventory "inventory.csv"))'
+$ zisp -q --batch --load inventory.lisp \
+    --eval '(length (read-inventory "inventory.csv"))' \
+    --eval '(first (read-inventory "inventory.csv"))'
 5
 (:SKU "B-1042" :NAME "Hex bolt M6x20" :QUANTITY 120 :CENTS 15)
 ```
@@ -141,7 +149,10 @@ zero:
 ```
 
 ```sh
-$ zisp -q --batch --load inventory.lisp --eval '(dollars 5388)' --eval '(dollars 7)' --eval '(reduce (function +) (read-inventory "inventory.csv") :key (function item-value))'
+$ zisp -q --batch --load inventory.lisp \
+    --eval '(dollars 5388)' \
+    --eval '(dollars 7)' \
+    --eval '(reduce (function +) (read-inventory "inventory.csv") :key (function item-value))'
 "53.88"
 "0.07"
 5388
@@ -171,7 +182,8 @@ With a minimum of 10, the hinges are low. The `NIL` at the end is the
 value of `print-report`, which `--eval` prints:
 
 ```sh
-$ zisp -q --batch --load inventory.lisp --eval '(print-report (read-inventory "inventory.csv") 10)'
+$ zisp -q --batch --load inventory.lisp \
+    --eval '(print-report (read-inventory "inventory.csv") 10)'
 SKU      Name                      Qty      Value
 B-1042   Hex bolt M6x20            120      18.00
 N-2210   Hex nut M6                340      13.60

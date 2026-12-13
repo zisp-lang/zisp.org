@@ -67,7 +67,22 @@ const CALLBACK_SLOTS = 32;
 ```zig
 fn CallbackEntry(comptime slot: usize, comptime R: type) type {
     return struct {
-        fn entry(a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64, f0: f64, f1: f64, f2: f64, f3: f64, f4: f64, f5: f64, f6: f64, f7: f64) callconv(.c) R {
+        fn entry(
+            a0: u64,
+            a1: u64,
+            a2: u64,
+            a3: u64,
+            a4: u64,
+            a5: u64,
+            f0: f64,
+            f1: f64,
+            f2: f64,
+            f3: f64,
+            f4: f64,
+            f5: f64,
+            f6: f64,
+            f7: f64,
+        ) callconv(.c) R {
             const ev = callback_evaluator orelse return 0;
             const integers = [INTEGER_ARGS]u64{ a0, a1, a2, a3, a4, a5 };
             const floats = [FLOAT_ARGS]f64{ f0, f1, f2, f3, f4, f5, f6, f7 };
@@ -87,7 +102,9 @@ const integer_callbacks: [CALLBACK_SLOTS]IntegerResultFn = blk: {
 
 const float_callbacks: [CALLBACK_SLOTS]FloatResultFn = blk: {
     var table: [CALLBACK_SLOTS]FloatResultFn = undefined;
-    for (0..CALLBACK_SLOTS) |slot| table[slot] = &CallbackEntry(CALLBACK_SLOTS + slot, f64).entry;
+    for (0..CALLBACK_SLOTS) |slot| {
+        table[slot] = &CallbackEntry(CALLBACK_SLOTS + slot, f64).entry;
+    }
     break :blk table;
 };
 ```

@@ -70,7 +70,10 @@ returns an object with one method:
       const [pointer, length] = writeText(text);
       const status = zisp.zisp_eval(pointer, length);
       zisp.zisp_free(pointer, length);
-      return { ok: status === 0, output: readText(zisp.zisp_output_ptr(), zisp.zisp_output_len()) };
+      return {
+        ok: status === 0,
+        output: readText(zisp.zisp_output_ptr(), zisp.zisp_output_len()),
+      };
     },
   };
 ```
@@ -315,9 +318,16 @@ the scripts have run. A fresh `--user-data-dir` keeps it away from your
 own Chrome profile. The table body and footer Lisp filled in:
 
 ```sh
-$ "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu --user-data-dir="$(mktemp -d)" --dump-dom "file://$PWD/stock.html" 2>/dev/null | sed -n '/<tbody/,/<\/tfoot>/p'
+$ "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+    --headless --disable-gpu --user-data-dir="$(mktemp -d)" \
+    --dump-dom "file://$PWD/stock.html" 2>/dev/null \
+  | sed -n '/<tbody/,/<\/tfoot>/p'
   <tbody id="rows"><tr class=""><td>B-1042</td><td>Hex bolt M6x20</td><td class="number">120</td><td class="number">18.00</td></tr><tr class=""><td>N-2210</td><td>Hex nut M6</td><td class="number">340</td><td class="number">13.60</td></tr><tr class=""><td>W-0310</td><td>Flat washer M6</td><td class="number">85</td><td class="number">1.70</td></tr><tr class=""><td>S-7781</td><td>Wood screw 4x40</td><td class="number">12</td><td class="number">1.08</td></tr><tr class="low"><td>H-5520</td><td>Door hinge 75mm</td><td class="number">6</td><td class="number">19.50</td></tr></tbody>
-  <tfoot><tr><th></th><th>Total</th><th id="total-quantity">563</th><th id="total-value">53.88</th></tr></tfoot>
+  <tfoot>
+    <tr>
+      <th></th><th>Total</th><th id="total-quantity">563</th><th id="total-value">53.88</th>
+    </tr>
+  </tfoot>
 ```
 
 The hinges' row has the class `low`, which the page's CSS shows in red.
@@ -346,7 +356,11 @@ the REPL output the page logs.
 <table>
   <thead><tr><th>SKU</th><th>Name</th><th>Qty</th><th>Value</th></tr></thead>
   <tbody id="rows"></tbody>
-  <tfoot><tr><th></th><th>Total</th><th id="total-quantity"></th><th id="total-value"></th></tr></tfoot>
+  <tfoot>
+    <tr>
+      <th></th><th>Total</th><th id="total-quantity"></th><th id="total-value"></th>
+    </tr>
+  </tfoot>
 </table>
 
 <script type="application/json" id="inventory">

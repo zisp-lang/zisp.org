@@ -40,7 +40,9 @@ defined:
 ```sh
 $ cat init.lisp
 (defun celsius->fahrenheit (c) (+ 32 (* 9/5 c)))
-$ zisp -q --batch --load init.lisp --eval '(celsius->fahrenheit 100)' --eval '(celsius->fahrenheit 21.5)'
+$ zisp -q --batch --load init.lisp \
+    --eval '(celsius->fahrenheit 100)' \
+    --eval '(celsius->fahrenheit 21.5)'
 212
 70.7
 ```

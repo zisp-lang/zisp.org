@@ -47,7 +47,13 @@ the path it was given, and signals an error with `dlopen`'s message when
 it cannot load it:
 
 ```sh
-$ zisp -q --batch --eval '(use-package "FFI")' --eval '(foreign-symbol-pointer "crc32")' --eval '(load-foreign-library "/usr/lib/libz.1.dylib")' --eval '(null (foreign-symbol-pointer "crc32"))' --eval '(handler-case (load-foreign-library "/usr/lib/libzz.dylib") (error (c) (princ-to-string c)))'
+$ zisp -q --batch \
+    --eval '(use-package "FFI")' \
+    --eval '(foreign-symbol-pointer "crc32")' \
+    --eval '(load-foreign-library "/usr/lib/libz.1.dylib")' \
+    --eval '(null (foreign-symbol-pointer "crc32"))' \
+    --eval '(handler-case (load-foreign-library "/usr/lib/libzz.dylib")
+              (error (c) (princ-to-string c)))'
 T
 NIL
 "/usr/lib/libz.1.dylib"
@@ -105,7 +111,11 @@ copy that is freed when the call returns. `123456789` is the check
 string for CRC-32, whose CRC is `cbf43926`:
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --eval '(zlib-version)' --eval '(crc32 0 "123456789" 9)' --eval "(format nil \"~(~8,'0X~)\" *)" --eval '(compress-bound 166)'
+$ zisp -q --batch --load zlib.lisp \
+    --eval '(zlib-version)' \
+    --eval '(crc32 0 "123456789" 9)' \
+    --eval "(format nil \"~(~8,'0X~)\" *)" \
+    --eval '(compress-bound 166)'
 "1.2.12"
 3421780262
 "cbf43926"
@@ -139,7 +149,10 @@ octet vector into C memory and back. `foreign-alloc` with
 `(max 1 ...)` keeps an empty vector from asking for zero bytes.
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --eval '(checksum (map (quote (vector (unsigned-byte 8))) (function char-code) "123456789"))' --eval '(foreign-to-bytes (bytes-to-foreign #(1 2 255)) 3)'
+$ zisp -q --batch --load zlib.lisp \
+    --eval '(checksum (map (quote (vector (unsigned-byte 8)))
+                           (function char-code) "123456789"))' \
+    --eval '(foreign-to-bytes (bytes-to-foreign #(1 2 255)) 3)'
 3421780262
 #(1 2 255)
 ```
@@ -215,7 +228,10 @@ zisp pads `avail_in` and `avail_out` to 8 bytes as C does, so the
 structure is 112 bytes:
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --eval '(foreign-type-size (quote (:struct z-stream)))' --eval '(foreign-slot-offset (quote z-stream) (quote adler))' --eval '(foreign-slot-offset (quote z-stream) (quote msg))'
+$ zisp -q --batch --load zlib.lisp \
+    --eval '(foreign-type-size (quote (:struct z-stream)))' \
+    --eval '(foreign-slot-offset (quote z-stream) (quote adler))' \
+    --eval '(foreign-slot-offset (quote z-stream) (quote msg))'
 112
 96
 48
@@ -241,7 +257,10 @@ zlib reads `zalloc`, `zfree` and `opaque` from it:
 A size of 100 is refused:
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --eval '(with-foreign-object (s (quote (:struct z-stream))) (memset s 0 112) (deflate-init s -1 (zlib-version) 100))'
+$ zisp -q --batch --load zlib.lisp \
+    --eval '(with-foreign-object (s (quote (:struct z-stream)))
+              (memset s 0 112)
+              (deflate-init s -1 (zlib-version) 100))'
 -6
 ```
 
@@ -273,7 +292,8 @@ structure. `deflateEnd` frees the state zlib allocated, inside the same
                (let ((status (deflate stream +z-finish+)))
                  (unless (= status +z-stream-end+)
                    (error "deflate returned ~D." status)))
-               (values (foreign-to-bytes output (foreign-slot-value stream 'z-stream 'total-out))
+               (values (foreign-to-bytes output
+                                         (foreign-slot-value stream 'z-stream 'total-out))
                        (foreign-slot-value stream 'z-stream 'adler)))
           (deflate-end stream)
           (foreign-free input)
@@ -285,7 +305,16 @@ size makes `uncompress` return `Z_BUF_ERROR`, -5, and bytes that are not
 zlib data give `Z_DATA_ERROR`, -3:
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --eval '(defparameter *line* (map (quote (vector (unsigned-byte 8))) (function char-code) "B-1042,Hex bolt M6x20,120,15"))' --eval '(multiple-value-list (compress-bytes *line*))' --eval '(map (quote string) (function code-char) (uncompress-bytes (compress-bytes *line*) 28))' --eval '(handler-case (uncompress-bytes (compress-bytes *line*) 10) (error (c) (princ-to-string c)))' --eval '(handler-case (uncompress-bytes *line* 100) (error (c) (princ-to-string c)))'
+$ zisp -q --batch --load zlib.lisp \
+    --eval '(defparameter *line*
+              (map (quote (vector (unsigned-byte 8))) (function char-code)
+                   "B-1042,Hex bolt M6x20,120,15"))' \
+    --eval '(multiple-value-list (compress-bytes *line*))' \
+    --eval '(map (quote string) (function code-char)
+                 (uncompress-bytes (compress-bytes *line*) 28))' \
+    --eval '(handler-case (uncompress-bytes (compress-bytes *line*) 10)
+              (error (c) (princ-to-string c)))' \
+    --eval '(handler-case (uncompress-bytes *line* 100) (error (c) (princ-to-string c)))'
 *LINE*
 (#(120 156 115 210 53 52 48 49 210 241 72 173 80 72 202 207 41 81 240 53 171 48 50 208 49 4 97 83 0 106 164 7 39) 1789134631)
 "B-1042,Hex bolt M6x20,120,15"
@@ -306,7 +335,12 @@ what the arena handed out and did not get back. Run inside one,
 no `foreign-free` leaves its 28 bytes:
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --eval '(defparameter *line* (map (quote (vector (unsigned-byte 8))) (function char-code) "B-1042,Hex bolt M6x20,120,15"))' --eval '(with-allocator (scratch) (compress-bytes *line*) (allocator-live-bytes scratch))' --eval '(with-allocator (scratch) (bytes-to-foreign *line*) (allocator-live-bytes scratch))'
+$ zisp -q --batch --load zlib.lisp \
+    --eval '(defparameter *line*
+              (map (quote (vector (unsigned-byte 8))) (function char-code)
+                   "B-1042,Hex bolt M6x20,120,15"))' \
+    --eval '(with-allocator (scratch) (compress-bytes *line*) (allocator-live-bytes scratch))' \
+    --eval '(with-allocator (scratch) (bytes-to-foreign *line*) (allocator-live-bytes scratch))'
 *LINE*
 0
 28
@@ -346,7 +380,9 @@ argument arrives as a `foreign-pointer` to an element. `sort.lisp`:
 The quantities from the inventory file, largest first:
 
 ```sh
-$ zisp -q --batch --load zlib.lisp --load sort.lisp --eval '(sort-descending (list 120 340 85 12 6))' --eval '(sort-descending nil)'
+$ zisp -q --batch --load zlib.lisp --load sort.lisp \
+    --eval '(sort-descending (list 120 340 85 12 6))' \
+    --eval '(sort-descending nil)'
 (340 120 85 12 6)
 NIL
 ```
@@ -454,7 +490,9 @@ The header is `000000a6`, 166. A stock movement log with 400 similar
 lines compresses to 2% of its size:
 
 ```sh
-$ for i in $(seq 1 400); do echo "2026-12-$(printf %02d $((i % 28 + 1))),B-1042,out,$((i % 7 + 1))"; done > movements.csv
+$ for i in $(seq 1 400); do \
+    echo "2026-12-$(printf %02d $((i % 28 + 1))),B-1042,out,$((i % 7 + 1))"; \
+  done > movements.csv
 $ head -3 movements.csv
 2026-12-02,B-1042,out,2
 2026-12-03,B-1042,out,3
@@ -474,7 +512,11 @@ module reads the data after the header:
 ```sh
 $ crc32 inventory.csv
 82494e55
-$ python3 -c 'import zlib,sys; d=open("inventory.csv.z","rb").read(); print(zlib.decompress(d[4:])==open("inventory.csv","rb").read(), hex(zlib.crc32(open("inventory.csv","rb").read())))'
+$ python3 -c '
+import zlib
+packed = open("inventory.csv.z", "rb").read()
+original = open("inventory.csv", "rb").read()
+print(zlib.decompress(packed[4:]) == original, hex(zlib.crc32(original)))'
 True 0x82494e55
 ```
 
@@ -561,7 +603,8 @@ exit=64
                (let ((status (deflate stream +z-finish+)))
                  (unless (= status +z-stream-end+)
                    (error "deflate returned ~D." status)))
-               (values (foreign-to-bytes output (foreign-slot-value stream 'z-stream 'total-out))
+               (values (foreign-to-bytes output
+                                         (foreign-slot-value stream 'z-stream 'total-out))
                        (foreign-slot-value stream 'z-stream 'adler)))
           (deflate-end stream)
           (foreign-free input)

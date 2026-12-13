@@ -23,7 +23,11 @@ and test, from `tests/runtime/host_allocator_test.zig`, collect the
 output in a `std.Io.Writer.Allocating` and compare it:
 
 ```zig
-fn evaluate(gpa: std.mem.Allocator, source: []const u8, output: *std.Io.Writer.Allocating) !void {
+fn evaluate(
+    gpa: std.mem.Allocator,
+    source: []const u8,
+    output: *std.Io.Writer.Allocating,
+) !void {
     const repl = try zisp.repl.Repl.init(gpa, &output.writer, null);
     defer repl.deinit();
     try repl.run(source);
@@ -43,7 +47,10 @@ session that way:
 
 ```zig
 test "with-open-file signals undefined-function in a build with no file system" {
-    const expected = if (build_options.freestanding) ":UNDEFINED-FUNCTION\n" else ":FILE-ERROR\n";
+    const expected = if (build_options.freestanding)
+        ":UNDEFINED-FUNCTION\n"
+    else
+        ":FILE-ERROR\n";
     try expectEvaluates(
         \\(handler-case (with-open-file (in "notes.txt") (read-line in))
         \\  (undefined-function () :undefined-function)
@@ -175,7 +182,11 @@ fn boardFree(_: ?*anyopaque, memory: []u8, _: std.mem.Alignment) void {
     board_free(memory.ptr);
 }
 
-const board_heap: zisp.HostAllocator = .{ .context = null, .alloc = boardAlloc, .free = boardFree };
+const board_heap: zisp.HostAllocator = .{
+    .context = null,
+    .alloc = boardAlloc,
+    .free = boardFree,
+};
 
 const repl = try zisp.repl.Repl.init(board_heap.allocator(), &output.writer, null);
 ```
@@ -192,7 +203,10 @@ fail with nothing left allocated:
     while (eighths < 8) : (eighths += 1) {
         var counting: CountingHeap = .{ .limit = held_bytes * eighths / 8 };
         const host = counting.host();
-        try testing.expectError(error.OutOfMemory, evaluate(host.allocator(), "(+ 1 2)", &output));
+        try testing.expectError(
+            error.OutOfMemory,
+            evaluate(host.allocator(), "(+ 1 2)", &output),
+        );
         try testing.expectEqual(@as(usize, 0), counting.live_bytes);
     }
 ```

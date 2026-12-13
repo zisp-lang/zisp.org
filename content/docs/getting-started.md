@@ -226,7 +226,10 @@ larger script with error handling and exit codes.
 defined:
 
 ```sh
-$ zisp -q --batch --load units.lisp --eval '(celsius->fahrenheit 100)' --eval '(fahrenheit->celsius 212)' --eval '(fahrenheit->celsius 70)'
+$ zisp -q --batch --load units.lisp \
+    --eval '(celsius->fahrenheit 100)' \
+    --eval '(fahrenheit->celsius 212)' \
+    --eval '(fahrenheit->celsius 70)'
 212
 100
 190/9
@@ -266,7 +269,9 @@ $ zisp app/report.lisp
 `:if-does-not-exist nil` returns NIL instead:
 
 ```sh
-$ zisp -q --batch --eval '(handler-case (load "nothing-here") (error (c) (type-of c)))' --eval '(load "nothing-here" :if-does-not-exist nil)'
+$ zisp -q --batch \
+    --eval '(handler-case (load "nothing-here") (error (c) (type-of c)))' \
+    --eval '(load "nothing-here" :if-does-not-exist nil)'
 FILE-ERROR
 NIL
 ```
@@ -289,11 +294,15 @@ it are compiled, where the same functions loaded from source are
 interpreted:
 
 ```sh
-$ zisp -q --batch --eval '(load "units.zfasl")' --eval '(celsius->fahrenheit 37)' --eval '(compiled-function-p (function celsius->fahrenheit))'
+$ zisp -q --batch \
+    --eval '(load "units.zfasl")' \
+    --eval '(celsius->fahrenheit 37)' \
+    --eval '(compiled-function-p (function celsius->fahrenheit))'
 T
 493/5
 T
-$ zisp -q --batch --load units.lisp --eval '(compiled-function-p (function celsius->fahrenheit))'
+$ zisp -q --batch --load units.lisp \
+    --eval '(compiled-function-p (function celsius->fahrenheit))'
 NIL
 ```
 

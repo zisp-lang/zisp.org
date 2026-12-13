@@ -19,7 +19,7 @@
         <div class="terminal">
           <div class="terminal-bar">
             <span class="terminal-dots"><span></span><span></span><span></span></span>
-            <span class="terminal-title">shapes.<span class="accent">lisp</span></span>
+            <span class="terminal-title">shapes.lisp</span>
           </div>
           <div class="terminal-body"><code>(defclass point ()
       ((x :initarg :x :reader x)
@@ -60,7 +60,7 @@
             <div class="terminal">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
-                <span class="terminal-title">words.<span class="accent">lisp</span></span>
+                <span class="terminal-title">words.lisp</span>
               </div>
               <div class="terminal-body"><code>(let ((counts (make-hash-table :test 'equal)))
       (dolist (word '("bolt" "nut" "bolt" "washer" "nut" "bolt"))
@@ -81,7 +81,7 @@
             <div class="terminal">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
-                <span class="terminal-title">area.<span class="accent">lisp</span></span>
+                <span class="terminal-title">area.lisp</span>
               </div>
               <div class="terminal-body"><code>(defclass circle () ((r :initarg :r)))
     (defclass square () ((side :initarg :side)))
@@ -109,7 +109,7 @@
             <div class="terminal">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
-                <span class="terminal-title">counts.<span class="accent">lisp</span></span>
+                <span class="terminal-title">counts.lisp</span>
               </div>
               <div class="terminal-body"><code>(defun parse-count (text)
       (restart-case (or (parse-integer text :junk-allowed t)
@@ -133,7 +133,7 @@
             <div class="terminal">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
-                <span class="terminal-title">libc.<span class="accent">lisp</span></span>
+                <span class="terminal-title">libc.lisp</span>
               </div>
               <div class="terminal-body"><code>(use-package "FFI")
     (defcfun "strlen" :size-t (s :string))
@@ -234,11 +234,16 @@
           <p>zisp needs Zig 0.17.1 and runs on Linux and macOS.</p>
         </div>
 
-        <div class="code" data-lang="shell">
-          <pre><code>git clone https://github.com/zisp-lang/zisp
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots"><span></span><span></span><span></span></span>
+            <span class="terminal-title">shell</span>
+            <button class="code-copy" type="button" aria-label="Copy code">copy</button>
+          </div>
+          <div class="terminal-body"><code>git clone https://github.com/zisp-lang/zisp
     cd zisp
     zig build -Doptimize=ReleaseFast
-    zig-out/bin/zisp</code></pre>
+    zig-out/bin/zisp</code></div>
         </div>
 
         <p style="margin-top: 1.2rem;">

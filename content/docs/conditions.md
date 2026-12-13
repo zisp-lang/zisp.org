@@ -436,7 +436,10 @@ Debug>
 Fed this input on standard input, `zisp -q < booking.txt`:
 
 ```
-(defun book (wanted free) (when (> wanted free) (cerror "Book the seats that are left." "Only ~a of ~a seats are free." free wanted)) (min wanted free))
+(defun book (wanted free)
+  (when (> wanted free)
+    (cerror "Book the seats that are left." "Only ~a of ~a seats are free." free wanted))
+  (min wanted free))
 (book 5 3)
 :b
 wanted

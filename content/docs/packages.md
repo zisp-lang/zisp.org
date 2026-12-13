@@ -126,7 +126,9 @@ Compiling it leaves `*package*` as it was, and each form of the fasl
 names its symbols with their packages:
 
 ```sh
-$ zisp -q --batch --eval '(file-namestring (compile-file "shelf.lisp"))' --eval '(package-name *package*)'
+$ zisp -q --batch \
+    --eval '(file-namestring (compile-file "shelf.lisp"))' \
+    --eval '(package-name *package*)'
 "shelf.zfasl"
 "COMMON-LISP-USER"
 $ grep 'DEFUN SHELF::COPY-BIN' shelf.zfasl
@@ -136,7 +138,11 @@ $ grep 'DEFUN SHELF::COPY-BIN' shelf.zfasl
 Loaded from a package that uses no other package, it reads the same:
 
 ```sh
-$ zisp -q --batch --eval '(make-package "ELSEWHERE" :use nil)' --eval '(in-package "ELSEWHERE")' --eval '(cl:load "shelf.zfasl")' --eval '(shelf:bin-label (shelf:default-bin))'
+$ zisp -q --batch \
+    --eval '(make-package "ELSEWHERE" :use nil)' \
+    --eval '(in-package "ELSEWHERE")' \
+    --eval '(cl:load "shelf.zfasl")' \
+    --eval '(shelf:bin-label (shelf:default-bin))'
 #<PACKAGE "ELSEWHERE">
 #<PACKAGE "ELSEWHERE">
 COMMON-LISP:T

@@ -72,7 +72,9 @@ open:
 ```
 
 ```sh
-$ zisp --image stream.zimg --batch --eval '(open-stream-p *log*)' --eval '(open-stream-p *standard-output*)'
+$ zisp --image stream.zimg --batch \
+    --eval '(open-stream-p *log*)' \
+    --eval '(open-stream-p *standard-output*)'
 NIL
 T
 ```
@@ -176,7 +178,15 @@ $ xxd -s 32 -l 48 inventory.zimg
 The kinds are declared in `src/builtins/image.zig`:
 
 ```zig
-const SectionKind = enum(u32) { natives = 1, code = 2, packages = 3, objects = 4, contents = 5, state = 6, _ };
+const SectionKind = enum(u32) {
+    natives = 1,
+    code = 2,
+    packages = 3,
+    objects = 4,
+    contents = 5,
+    state = 6,
+    _,
+};
 ```
 
 ### Objects
