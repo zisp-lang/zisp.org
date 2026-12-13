@@ -57,7 +57,8 @@ with `*print-readably*` off, whatever it holds.
 
 `*print-base*` is the radix integers and ratios print in, between 2 and
 36. `*print-radix*` adds the marker that says which radix it was: `#b`,
-`#o`, `#x`, or `#nnR` for anything else, and a trailing `.` for base ten.
+`#o`, `#x`, or `#nnR` for anything else. An integer in base ten takes a
+trailing `.`, and a ratio in base ten takes `#10r`.
 
 ```lisp
 (let ((*print-base* 2)) (prin1-to-string 10))                       ; => "1010"
@@ -66,6 +67,7 @@ with `*print-readably*` off, whatever it holds.
 (let ((*print-radix* t) (*print-base* 16)) (prin1-to-string 255))   ; => "#xFF"
 (let ((*print-radix* t) (*print-base* 2)) (prin1-to-string 5))      ; => "#b101"
 (let ((*print-radix* t) (*print-base* 3)) (prin1-to-string 5))      ; => "#3r12"
+(let ((*print-radix* t)) (prin1-to-string 1/3))                     ; => "#10r1/3"
 ```
 
 `*print-case*` is how a symbol's name is cased, together with the case of
@@ -119,7 +121,9 @@ level, and holds as many elements as `*print-length*` allows.
 ```
 
 `*print-circle*` labels shared structure as `#n=` and `#n#`, counting
-only the parts `*print-length*` and `*print-level*` let print.
+only the parts `*print-length*` and `*print-level*` let print. It
+follows the slots of a structure, and what a `print-object` method
+writes shares the labels of the write it runs inside.
 
 ```lisp
 (let ((*print-circle* t) (x (list 1 2)))
@@ -127,6 +131,10 @@ only the parts `*print-length*` and `*print-level*` let print.
 (let ((*print-circle* t) (x (list 1 2 3)))
   (setf (cdr (last x)) x)
   (prin1-to-string x))                          ; => "#1=(1 2 3 . #1#)"
+(defstruct node value next)
+(let ((*print-circle* t) (n (make-node :value 1)))
+  (setf (node-next n) n)
+  (prin1-to-string n))                          ; => "#1=#S(NODE :VALUE 1 :NEXT #1#)"
 ```
 
 `*print-array*` off prints an array other than a string as `#<...>`.

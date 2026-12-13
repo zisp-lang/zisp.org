@@ -309,13 +309,15 @@ current count.
 
 ## Printing
 
-A hash table prints as an unreadable object with its address, and the
-address differs from run to run. zisp has no readable syntax for hash
-tables and does not print the test or count:
+A hash table prints as an unreadable object naming its test, its count
+and its address. The address differs from run to run. zisp has no
+readable syntax for hash tables:
 
 ```lisp
-(prin1-to-string (make-hash-table :test 'equal))
-; => "#<heap-object 76514a8538>"
+(let ((h (make-hash-table :test 'equal)))
+  (setf (gethash "k" h) 1)
+  (prin1-to-string h))
+; => "#<HASH-TABLE :TEST EQUAL :COUNT 1 {76514A8538}>"
 ```
 
 ## Comparing tables

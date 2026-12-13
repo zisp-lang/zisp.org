@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 31 symbols:
+The package exports 32 symbols:
 
 ```lisp
 (let ((names '()))
@@ -22,7 +22,7 @@ The package exports 31 symbols:
 ```
 
 ```
-%RANDOM-STATE-FROM-WORDS %WALK-HEAP *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC MAKE-WEAK-POINTER QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER-VALUE WEAK-POINTERP
+%RANDOM-STATE-FROM-WORDS %WALK-HEAP *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC MAKE-WEAK-POINTER QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
 ```
 
 ```lisp
@@ -254,15 +254,20 @@ list out of the nursery, and the second reclaims it:
 
 ### `ext:weak-pointerp` *object*
 
-Returns `T` for a weak pointer and `NIL` for anything else. zisp has no
-type name for weak pointers, so `type-of` reports `ATOM`:
+Returns `T` for a weak pointer and `NIL` for anything else. The type of
+a weak pointer is `ext:weak-pointer`. It prints with its referent, or as
+broken once a collection has reclaimed the referent:
 
 ```lisp
 (defvar *pointer* (ext:make-weak-pointer "inventory.csv"))
 (list (ext:weak-pointerp *pointer*) (ext:weak-pointerp "inventory.csv"))
 ; => (T NIL)
-(type-of *pointer*)                                 ; => ATOM
+(type-of *pointer*)                                 ; => WEAK-POINTER
+(typep *pointer* 'ext:weak-pointer)                 ; => T
+(prin1-to-string *pointer*)                         ; => "#<WEAK-POINTER \"inventory.csv\">"
 ```
+
+A broken pointer prints as `#<WEAK-POINTER broken>`.
 
 ### `ext:finalize` *object* *function*
 
