@@ -4,7 +4,7 @@ description: "zisp is a Common Lisp implementation written in Zig, targeting the
 layout: home
 ---
 
-zisp is a [Common Lisp](https://common-lisp.net/){target=_blank rel=noopener} implementation targeting the [ANSI INCITS 226-1994 standard](https://webstore.ansi.org/standards/incits/incits2261994s2008){target=_blank rel=noopener}.
+zisp is a [Common Lisp](https://common-lisp.net/){target=_blank rel=noopener} implementation targeting the [ANSI INCITS 226-1994 standard](https://www.lispworks.com/documentation/HyperSpec/Front/Contents.htm){target=_blank rel=noopener}.
 It has a [bytecode compiler](/docs/bytecode), a [generational garbage collector](/docs/gc), [CLOS](/docs/clos), the
 [condition system with restarts](/docs/conditions), a [C foreign function interface](/docs/ffi), and [fasl](/docs/fasl-format) and [image files](/docs/image-format).
 

@@ -65,7 +65,8 @@ returns an object with one method:
 ```js
   return {
     // Every form in `text` is read, evaluated and printed, as at the REPL.
-    // `ok` is false when a form could not be read or evaluated.
+    // `ok` is false when a form could not be read or evaluated. The output
+    // then ends with the error's report, and the forms after it are unread.
     evaluate(text) {
       const [pointer, length] = writeText(text);
       const status = zisp.zisp_eval(pointer, length);
@@ -293,20 +294,22 @@ $ node run-stock.mjs zisp.wasm stock.html 10 '
 "[1,\"B-1042\",false,null]"
 ```
 
-An error with no handler enters the debugger, as at the native REPL.
-The debugger reads the rest of the text given to that `evaluate` call,
-and with none left it aborts. `ok` stays true, since every form was read
-and handled:
+An error with no handler stops the `evaluate` call at that form. The
+forms after it are not read, `ok` is false, and the output ends with the
+error's report. The second `(render)` below does not run:
 
 ```sh
 $ node run-stock.mjs zisp.wasm stock.html 10 '
-(car 5)' | tail -6
+(car 5)
+(render)' | tail -8
+1 of 5 items below 10
+ok: false
+FIELD
+ITEM-VALUE
+DOLLARS
+RENDER
 1
-;; Debugger entered on TYPE-ERROR:
-;;   5 is not of type LIST.
-;; Restarts:
-;;   0: [ABORT] Return to the top level.
-Debug> ;; Aborted.
+5 is not of type LIST.
 ```
 
 ## Opening the page
