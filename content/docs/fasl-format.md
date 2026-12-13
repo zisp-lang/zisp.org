@@ -334,3 +334,30 @@ T
 15
 ```
 
+A hash table that is itself a literal, such as one read with `#.`, is
+made empty with its test and size and then filled from a list of its
+keys and values. `stock.lisp`:
+
+```lisp
+(defparameter *stock*
+  #.(let ((table (make-hash-table :test 'equal)))
+      (setf (gethash "bolts" table) 40
+            (gethash "nuts" table) 12)
+      table))
+```
+
+`(compile-file "stock.lisp")` writes:
+
+```
+;; zisp fasl (readable load-time forms)
+(COMMON-LISP::%FASL-BEGIN)
+(COMMON-LISP::%FASL-SET 0 (COMMON-LISP:MAKE-HASH-TABLE :TEST (COMMON-LISP:QUOTE COMMON-LISP:EQUAL) :SIZE 16))
+(COMMON-LISP::%FILL-HASH-TABLE #.(COMMON-LISP::%FASL-OBJECT 0) (COMMON-LISP:QUOTE ("nuts" 12 "bolts" 40)))
+(COMMON-LISP:DEFPARAMETER COMMON-LISP-USER::*STOCK* #.(COMMON-LISP::%FASL-OBJECT 0))
+```
+
+```sh
+$ zisp -q --batch --eval '(load "stock.zfasl")' --eval '(gethash "bolts" *stock*)'
+T
+40
+```

@@ -123,13 +123,18 @@ start without truncating:
 ; => "Third run", NIL
 ```
 
-With no `:if-exists`, zisp supersedes the file. The standard default for a
-file system without versions is `:error`, so this departs from it:
+With no `:if-exists`, an existing file signals `file-error`. A pathname
+whose version is `:newest` takes `:new-version` instead, which writes a
+new file in place of the old one:
 
 ```lisp
-(with-open-file (out "counts.txt" :direction :output)
+(with-open-file (out "counts.txt" :direction :output :if-exists :supersede)
   (write-line "first run" out))
 (with-open-file (out "counts.txt" :direction :output)
+  (write-line "second run" out))
+; signals FILE-ERROR: File error on counts.txt.
+(with-open-file (out (make-pathname :name "counts" :type "txt" :version :newest)
+                     :direction :output)
   (write-line "second run" out))
 (with-open-file (in "counts.txt") (read-line in))
 ; => "second run", NIL
@@ -361,10 +366,8 @@ element, low byte first:
 ; => (2 1 2)
 ```
 
-`read-byte` on a character stream signals `type-error`, with a message
-that names the stream rather than the element type. The other direction
-is not checked: `read-char` and `read-line` on a byte stream return one
-character per byte, where the standard calls for an error:
+`read-byte` on a character stream and `read-char` or `read-line` on a
+byte stream signal `type-error`:
 
 ```lisp
 (with-open-file (out "readings.bin" :direction :output
@@ -373,10 +376,10 @@ character per byte, where the standard calls for an error:
   (dolist (b '(0 1 127 128 255)) (write-byte b out)))
 (with-open-file (in "readings.bin")
   (read-byte in))
-; signals TYPE-ERROR: #<stream> is not of type STREAM.
+; signals TYPE-ERROR: #<stream> is not a binary input stream.
 (with-open-file (in "readings.bin" :element-type '(unsigned-byte 8))
   (read-char in))
-; => #\Null
+; signals TYPE-ERROR: #<stream> is not a character input stream.
 ```
 
 ### file-position and file-length
@@ -482,8 +485,8 @@ A two-way stream reads from one stream and writes to another:
 ### Echo streams
 
 An echo stream is a two-way stream that also writes what it reads to the
-output stream. In zisp, `read-char` and `read-line` echo, but `read`
-does not:
+output stream. `read-char`, `read-line` and `read` all echo, and `read`
+echoes the whitespace that ends a token:
 
 ```lisp
 (let* ((in (make-string-input-stream "copied text"))
@@ -500,7 +503,7 @@ does not:
        (out (make-string-output-stream))
        (echo (make-echo-stream in out)))
   (list (read echo) (read echo) (get-output-stream-string out)))
-; => (COPIED TEXT "")
+; => (COPIED TEXT "copied text")
 ```
 
 ### Concatenated streams
@@ -607,8 +610,16 @@ Wildcards match and translate:
 (translate-pathname "report.csv" "*.csv" "*.bak")   ; => #P"report.bak"
 ```
 
-Logical pathnames are not set up. `(logical-pathname-translations "SYS")`
-signals `file-error`.
+The `SYS` logical host names files under the directory above the one
+that holds the zisp executable, so for `zig-out/bin/zisp` it is
+`zig-out/`:
+
+```lisp
+(logical-pathname-translations "SYS")
+; => (("SYS:**;*.*.*" "/home/dev/zisp/zig-out/**/*.*"))
+(translate-logical-pathname "SYS:BIN;ZISP")
+; => #P"/home/dev/zisp/zig-out/bin/zisp"
+```
 
 ## File operations
 
@@ -658,16 +669,31 @@ is not there:
 (file-author "inventory.txt")                  ; => NIL
 ```
 
-`close` with `:abort t` closes the stream but leaves a new output file in
-place with what was written to it, where the standard asks for the side
-effects to be undone:
+`close` with `:abort t` leaves the file system as it was before the
+stream opened. A file the stream made is removed, even after
+`finish-output` wrote to it. A file it renamed with `:rename` or
+`:rename-and-delete` is moved back, and a file it would supersede keeps
+its contents:
 
 ```lisp
-(with-open-file (out "x.tmp" :direction :output :if-exists :supersede)
+(let ((out (open "x.tmp" :direction :output)))
   (write-string "partial" out)
+  (finish-output out)
   (close out :abort t))
 ; => T
-(file-namestring (probe-file "x.tmp"))   ; => "x.tmp"
+(probe-file "x.tmp")   ; => NIL
+```
+
+`with-open-file` closes with `:abort t` when its body exits other than
+by returning, so an error partway through writing a new file leaves no
+file:
+
+```lisp
+(handler-case (with-open-file (out "y.tmp" :direction :output)
+                (write-string "partial" out)
+                (error "stopped"))
+  (error () nil))
+(probe-file "y.tmp")   ; => NIL
 ```
 
 ## UTF-8
@@ -706,18 +732,19 @@ UTF-8 file as Latin-1 shows each byte as its own character:
 ; => "cafÃ© 25Â°C", NIL
 ```
 
-A byte that is not valid UTF-8 decodes as the Latin-1 character with that
-code instead of signaling an error. Reading the Latin-1 file with the
-default external format gives back the text:
+A byte that does not start a UTF-8 character signals
+`ext:decoding-error`, a `stream-error` whose stream is the one being
+read. The read position moves past the byte, so reading can go on after
+it. Reading the same bytes as Latin-1 gives one character per byte:
 
 ```lisp
-(with-open-file (in "latin.txt") (read-line in))
-; => "naïve", NIL
 (with-open-file (out "bad.txt" :direction :output
                                :element-type '(unsigned-byte 8)
                                :if-exists :supersede)
   (dolist (b '(104 105 255 10)) (write-byte b out)))
 (with-open-file (in "bad.txt") (read-line in))
+; signals DECODING-ERROR: Byte 255 at position 2 of #<stream> does not start a UTF-8 character.
+(with-open-file (in "bad.txt" :external-format :latin-1) (read-line in))
 ; => "hiÿ", NIL
 ```
 

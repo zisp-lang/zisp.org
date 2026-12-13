@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 32 symbols:
+The package exports 33 symbols:
 
 ```lisp
 (let ((names '()))
@@ -22,7 +22,7 @@ The package exports 32 symbols:
 ```
 
 ```
-%RANDOM-STATE-FROM-WORDS %WALK-HEAP *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC MAKE-WEAK-POINTER QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
+%RANDOM-STATE-FROM-WORDS %WALK-HEAP *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC MAKE-WEAK-POINTER QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
 ```
 
 ```lisp
@@ -400,6 +400,23 @@ changed to 2:
 
 The condition does not carry the file's pathname, so
 `file-error-pathname` returns `NIL`.
+
+### `ext:decoding-error`
+
+A condition type, a subtype of `stream-error`. Reading a character
+signals it when the bytes at the read position are not a character in
+the stream's external format. The stream is the one being read, and the
+read position has moved past the byte, so the next read starts after it.
+`bad.txt` holds the bytes 104, 105, 255 and 10:
+
+```lisp
+(with-open-file (in "bad.txt")
+  (handler-case (read-line in)
+    (ext:decoding-error (e)
+      (list (type-of e) (typep e 'stream-error) (eq (stream-error-stream e) in)
+            (read-line in)))))
+; => (DECODING-ERROR T T "")
+```
 
 ## The compiler
 
