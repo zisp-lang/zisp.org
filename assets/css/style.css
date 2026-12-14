@@ -416,9 +416,16 @@ section.tight { padding: 2.5rem 0; }
 .btn-primary {
   background: var(--accent);
   color: #242423;
-  box-shadow: 0 6px 24px -8px var(--accent-glow), 0 0 0 1px var(--accent);
+  border-color: var(--accent);
 }
-.btn-primary:hover { background: #e8eddf; color: #242423; box-shadow: 0 0 0 1px #e8eddf; }
+.btn-primary:hover { background: #e8eddf; color: #242423; border-color: #e8eddf; }
+
+.btn-secondary {
+  background: var(--fg);
+  color: #242423;
+  border-color: var(--fg);
+}
+.btn-secondary:hover { background: #e8eddf; color: #242423; border-color: #e8eddf; }
 
 .btn-ghost {
   background: transparent;
