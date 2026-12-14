@@ -54,7 +54,7 @@ architecture and the operating system the build targets, such as
 ```lisp
 (list (lisp-implementation-type) (lisp-implementation-version)
       (machine-type) (software-type))
-; => ("zisp" "0.0.0" "aarch64" "macos")
+; => ("zisp" "0.0.1" "aarch64" "macos")
 (list (machine-version) (machine-instance) (software-version)
       (short-site-name) (long-site-name))
 ; => (NIL NIL NIL NIL NIL)

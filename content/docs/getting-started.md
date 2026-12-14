@@ -54,7 +54,7 @@ zig build wasm         # the browser REPL, into zig-out/web/
 
 ```sh
 $ zig-out/bin/zisp --version
-zisp 0.0.0
+zisp 0.0.1
 ```
 
 The examples below call it `zisp`. Put `zig-out/bin` on your `PATH`, or
@@ -83,7 +83,7 @@ $ zisp <<'EOF'
 (restock :washers 50)
 *stock*
 EOF
-zisp 0.0.0
+zisp 0.0.1
 * 3
 * 12
 * 3
@@ -119,7 +119,7 @@ $ zisp <<'EOF'
 0
 (+ 2 2)
 EOF
-zisp 0.0.0
+zisp 0.0.1
 * ;; Debugger entered on UNBOUND-VARIABLE:
 ;;   The variable *BINS* is unbound.
 ;; Restarts:

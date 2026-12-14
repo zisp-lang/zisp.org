@@ -53,7 +53,7 @@ standard input, evaluates it and prints its value:
 
 ```sh
 $ printf '(+ 1 2)\n(print :x)\n' | zisp
-zisp 0.0.0
+zisp 0.0.1
 * 3
 * 
 :X :X
