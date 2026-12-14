@@ -1,0 +1,42 @@
+%article.repl-page.container
+  %h1.doc-title REPL
+  %p.repl-lede
+    A read-eval-print loop: zisp reads each form you enter, evaluates it, and prints the result.
+  :plain
+    <div class="repl-app" data-repl data-worker="/repl/worker.js">
+    <div class="repl terminal">
+      <div class="terminal-bar">
+        <span class="terminal-dots"><span></span><span></span><span></span></span>
+        <span class="terminal-title" data-repl-status>Loading zisp...</span>
+      </div>
+      <div class="repl-transcript" data-repl-transcript aria-live="polite"></div>
+      <div class="repl-entry">
+        <span class="repl-prompt" aria-hidden="true">*</span>
+        <div class="repl-editor">
+          <pre class="repl-shadow" data-repl-shadow aria-hidden="true"></pre>
+          <textarea class="repl-input" data-repl-input rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Lisp input"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="repl-controls">
+      <button class="btn btn-ghost" type="button" data-repl-stop disabled>Stop</button>
+      <button class="btn btn-ghost" type="button" data-repl-clear>Clear output</button>
+      <button class="btn btn-ghost" type="button" data-repl-forget>Clear history</button>
+    </div>
+    <div class="repl-examples">
+      <span>Try:</span>
+      <button type="button" data-repl-example="(defun fact (n) (if (&lt; n 2) 1 (* n (fact (1- n)))))&#10;(fact 30)">factorial</button>
+      <button type="button" data-repl-example="(defclass point () ((x :initarg :x :reader x) (y :initarg :y :reader y)))&#10;(defmethod print-object ((p point) stream)&#10;  (format stream &quot;#&lt;POINT ~a ~a&gt;&quot; (x p) (y p)))&#10;(make-instance 'point :x 3 :y 4)">CLOS</button>
+      <button type="button" data-repl-example="(handler-case (/ 1 0)&#10;  (division-by-zero (c) (format nil &quot;caught: ~a&quot; c)))">conditions</button>
+      <button type="button" data-repl-example="(loop for i from 1 to 10 collect (* i i))">loop</button>
+      <button type="button" data-repl-example="(js:call &quot;console.log&quot; &quot;hello from Lisp&quot;)&#10;(js:call &quot;Math.max&quot; 3 9 4)">JavaScript</button>
+    </div>
+    <ul class="repl-keys">
+      <li><kbd>Enter</kbd> evaluates once the parentheses balance. <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.</li>
+      <li><kbd>&uarr;</kbd> and <kbd>&darr;</kbd> step through your history, which this browser keeps between visits.</li>
+      <li><kbd>Ctrl</kbd>+<kbd>C</kbd> or Stop ends a long evaluation and restarts the session. <kbd>Ctrl</kbd>+<kbd>L</kbd> clears the output.</li>
+    </ul>
+    </div>
+    <script src="/assets/js/repl.js"></script>
+  .repl-about
+    != body

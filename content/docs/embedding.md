@@ -59,6 +59,28 @@ test "with-open-file signals undefined-function in a build with no file system" 
 }
 ```
 
+## The thread's stack
+
+The interpreter recurses on the stack of the thread that evaluates, once
+per Lisp call. When a session first evaluates, it asks the system where
+that thread's stack ends, and it signals `storage-condition`, reporting
+"Control stack exhausted.", once a call would come within a megabyte of
+the end. That megabyte is left for the handlers and the debugger.
+Compiled code calls on the VM's own stack and is not limited this way.
+
+How deep interpreted recursion goes is set by the thread's stack. The
+`zisp` command evaluates on a thread with a 256 MiB stack, which a Debug
+build fills at about 30,000 calls. A program that evaluates on its main
+thread gets the system's default, eight megabytes on Linux and macOS,
+and starts a thread of its own for more:
+
+```zig
+const thread = try std.Thread.spawn(.{ .stack_size = 256 * 1024 * 1024 }, evaluateAll, .{repl});
+thread.join();
+```
+
+A session keeps to the thread it first evaluated on.
+
 ## What a freestanding build leaves out
 
 `-Dfreestanding=true`, and any build for a freestanding target, compiles

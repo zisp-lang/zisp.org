@@ -228,6 +228,8 @@
 
   const HIGHLIGHTERS = { lisp: lisp, zig: zig, sh: shell, bash: shell, shell: shell, listing: listing };
 
+  window.zispHighlight = HIGHLIGHTERS;
+
   function init() {
     document.querySelectorAll('pre > code, .terminal-body > code').forEach(code => {
       if (code.querySelector('span')) return;

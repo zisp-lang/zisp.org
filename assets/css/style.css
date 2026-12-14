@@ -1210,6 +1210,99 @@ p code, li code, td code {
   }
 }
 
+/* REPL */
+.repl-page { padding-top: 2.5rem; padding-bottom: 3rem; }
+.repl-page .doc-title { margin-bottom: .5rem; }
+.repl-lede { margin: 0 0 1.5rem; color: var(--muted); }
+.repl-about { margin-top: 1.4rem; font-size: .85rem; color: var(--muted); }
+.repl-about p { margin: 0; }
+.repl { display: flex; flex-direction: column; }
+.repl-transcript {
+  padding: 1rem 1.2rem 0;
+  height: 26rem;
+  overflow-y: auto;
+  scrollbar-color: var(--border-hot) transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+.repl-transcript > div { margin: 0 0 .15rem; }
+.repl-transcript .repl-input::before { content: "* "; color: var(--accent); }
+.repl-transcript .repl-input { color: var(--fg-bright); margin-top: .6rem; }
+.repl-transcript .repl-input:first-child { margin-top: 0; }
+.repl-output { color: var(--fg); }
+.repl-error { color: var(--fail); }
+.repl-log { color: var(--muted); }
+.repl-note { color: var(--muted); font-style: italic; }
+.repl-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: .6ch;
+  padding: .6rem 1.2rem 1rem;
+}
+.repl-prompt { color: var(--accent); line-height: 1.5; }
+.repl-app.is-running .repl-prompt { color: var(--muted); }
+.repl-editor { position: relative; flex: 1; min-width: 0; }
+.repl-shadow, textarea.repl-input {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.repl-shadow {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  color: var(--fg-bright);
+  font: inherit;
+  line-height: 1.5;
+  tab-size: 2;
+}
+textarea.repl-input {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--accent);
+  font: inherit;
+  line-height: 1.5;
+  tab-size: 2;
+}
+.repl-controls { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.repl-controls .btn { padding: .45rem .9rem; font-size: .85rem; }
+.repl-controls .btn:disabled { opacity: .4; cursor: default; transform: none; }
+.repl-examples { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1.2rem; font-size: .85rem; color: var(--muted); }
+.repl-examples button {
+  padding: .25rem .65rem;
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: .8rem;
+  color: var(--fg);
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color var(--t-fast), color var(--t-fast);
+}
+.repl-examples button:hover { color: var(--accent); border-color: var(--accent); }
+.repl-keys { margin-top: 1.4rem; padding-left: 1.1rem; font-size: .85rem; color: var(--muted); }
+.repl-keys kbd {
+  padding: .05rem .35rem;
+  font-family: var(--font-mono);
+  font-size: .78rem;
+  color: var(--fg);
+  border: 1px solid var(--border-hot);
+  border-radius: 4px;
+}
+
 /* Search */
 .nav-search { position: relative; margin-left: auto; }
 .nav-search input {
@@ -1224,7 +1317,18 @@ p code, li code, td code {
   transition: border-color var(--t-fast);
 }
 .nav-search input::placeholder { color: var(--muted); }
+.nav-search input:hover,
 .nav-search input:focus { outline: none; border-color: var(--accent); }
+.nav-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  width: .75rem;
+  height: .75rem;
+  cursor: pointer;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1L1 11' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1L1 11' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 
 [data-blogin-results] {
   position: fixed;
@@ -1234,7 +1338,7 @@ p code, li code, td code {
   list-style: none;
   max-height: 70vh;
   overflow: hidden auto;
-  background: var(--bg-elevated);
+  background: rgba(20, 20, 19, 0.92);
   border: 1px solid var(--border-hot);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-soft);

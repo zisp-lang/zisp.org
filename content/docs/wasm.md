@@ -176,17 +176,49 @@ file system, so `open`, `load` and the other file functions are not
 defined there. [Embedding zisp](/docs/embedding) lists what is left out.
 [JavaScript interop](/docs/wasm-interop) covers `js:call`.
 
+### The stack
+
+A browser runs WebAssembly calls on its own stack, which V8 keeps under a
+megabyte, so the interpreter, which recurses on that stack once per Lisp
+call, gets about a thousand calls deep. The freestanding build sets
+`ext:*evaluator-mode*` to `:compile` when it starts. Top-level forms are
+compiled, and a compiled function calls another on the VM's own stack,
+which runs out at about half a million calls and signals
+`storage-condition`:
+
+```lisp
+(defun fact (n) (if (< n 2) 1 (* n (fact (1- n)))))
+(length (princ-to-string (fact 1000)))                   ; => 2568
+(handler-case (fact 10000000)
+  (storage-condition (c) (princ-to-string c)))            ; => "Control stack exhausted."
+```
+
+Code the interpreter runs can still use up the browser's stack, which
+the browser reports by throwing a `RangeError` out of `evaluate`. The
+call it stopped cannot be finished, so a page discards that instance
+and calls `loadZisp` again, as the [REPL](/repl) does.
+
+Both WebAssembly builds link with a 16 MiB stack in linear memory, for
+the frames Zig keeps there.
+
 From `src/wasm.zig`, the export that evaluates and the two that give
 back what it printed:
 
 ```zig
-/// Read, evaluate and print every form in the `len` bytes at `ptr`,
-/// as the REPL does. The text printed replaces the previous output.
-/// 0 when every form was read and evaluated, 1 otherwise.
+/// Read, evaluate and print every form in the `len` bytes at `ptr`.
+/// The text printed replaces the previous output. 0 when every form was
+/// read and evaluated. An error no handler took stops at that form,
+/// writes the error's report on a line of its own, and gives 1.
 export fn zisp_eval(ptr: [*]const u8, len: usize) i32 {
     const repl = session orelse return 1;
     output.clearRetainingCapacity();
-    repl.run(ptr[0..len]) catch return 1;
+    repl.evalForms(ptr[0..len], true) catch |failure| {
+        if (repl.ev.output_column != 0) repl.out.writeByte('\n') catch return 1;
+        repl.writeFailure(failure, repl.out) catch return 1;
+        repl.out.writeByte('\n') catch return 1;
+        repl.ev.output_column = 0;
+        return 1;
+    };
     repl.out.flush() catch return 1;
     return 0;
 }
