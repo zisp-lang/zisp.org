@@ -2,11 +2,32 @@
 title: "Getting started"
 slug: getting-started
 order: 1
-description: "Build zisp from source, use the REPL, run scripts, compile files to fasls, and start from a saved image."
+description: "Install zisp with Homebrew or build it from source, use the REPL, run scripts, compile files to fasls, and start from a saved image."
 toc: true
 ---
-This page takes zisp from a source checkout to a running program. Each
+This page takes zisp from installation to a running program. Each
 step shows the command and what it prints.
+
+## Installing with Homebrew
+
+Homebrew installs the release binary on macOS and Linux:
+
+```sh
+brew tap zisp-lang/zisp
+brew trust zisp-lang/zisp
+brew install zisp-lang/zisp/zisp
+```
+
+Homebrew loads formulae from a third-party tap only after `brew trust`.
+Check the install:
+
+```sh
+$ zisp --version
+zisp 0.0.1
+```
+
+`brew install --HEAD zisp-lang/zisp/zisp` builds the `main` branch
+instead, with Homebrew's Zig.
 
 ## Building from source
 
