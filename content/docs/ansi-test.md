@@ -128,7 +128,10 @@ tests/compare-ansi.sh zig-out/ansi-results/zisp.txt \
 tests/run-compare-ansi-test.sh              # cases for compare-ansi.sh
 ```
 
-GitHub CI runs all of these on every commit.
+GitHub CI runs all of these on every commit, writes the compiled run's
+results to `zig-out/ansi-results/zisp-compile.txt`, and uploads the
+results files as the `ansi-results` artifact with a `run.txt` naming the
+run, its date and the commit.
 
 CLISP cannot read the suite's `init.lsp`, whose CLISP settings name
 `cl-test:char-int.2`, a symbol `cl-test` does not export, so

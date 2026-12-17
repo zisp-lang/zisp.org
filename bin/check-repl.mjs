@@ -8,110 +8,27 @@
 // CHROME names the browser binary when it is not in the usual place.
 // SCREENSHOT names a PNG file to save the page to once the checks have run.
 
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
 import { argv, env, exit } from "node:process";
+import { openRepl, startChrome } from "./chrome.mjs";
 
 const url = argv[2];
 if (!url) {
   console.error("usage: node bin/check-repl.mjs <url of the repl page>");
   exit(2);
 }
-const chromePath = env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-
-const profile = await mkdtemp(join(tmpdir(), "check-repl-"));
-const chrome = spawn(chromePath, [
-  "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-  `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
-], { stdio: "ignore" });
-
-async function devtoolsPort() {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    try {
-      return (await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0];
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
-  throw new Error("Chrome did not open a DevTools port");
-}
-
-let nextId = 1;
-const pending = new Map();
-let socket = null;
-
-function send(method, params = {}) {
-  const id = nextId++;
-  socket.send(JSON.stringify({ id, method, params }));
-  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-}
-
-async function inPage(source) {
-  const reply = await send("Runtime.evaluate", { expression: source, awaitPromise: true, returnByValue: true });
-  if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description || reply.exceptionDetails.text);
-  return reply.result.value;
-}
-
-// Helpers defined in the page: type text and press Enter, and wait for a
-// condition on the transcript.
-const helpers = `
-  window.__check = {
-    lines: () => [...document.querySelectorAll("[data-repl-transcript] > div")].map((d) => [d.className, d.textContent]),
-    async until(test, what) {
-      for (let i = 0; i < 200; i += 1) {
-        if (test()) return;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      throw new Error("timed out waiting for " + what + ": " + document.querySelector("[data-repl-status]").textContent + " " + JSON.stringify(this.lines()));
-    },
-    async enter(text) {
-      const before = this.lines().length;
-      const input = document.querySelector("[data-repl-input]");
-      input.value = text;
-      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-      await this.until(() => !document.querySelector("[data-repl]").classList.contains("is-running") && this.lines().length > before + 1, "the result of " + text);
-      return this.lines().slice(before + 1);
-    },
-  };
-`;
 
 const failures = [];
-const pageErrors = [];
 function expect(label, actual, wanted) {
   if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
     failures.push(`${label}: got ${JSON.stringify(actual)}, wanted ${JSON.stringify(wanted)}`);
   }
 }
 
+const chrome = await startChrome(new URL(url).origin);
+const { send, inPage } = chrome;
 try {
-  const port = await devtoolsPort();
-  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  socket = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
-  socket.onmessage = (event) => {
-    const message = JSON.parse(event.data);
-    if (message.method === "Runtime.exceptionThrown") {
-      pageErrors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
-    } else if (message.method === "Log.entryAdded" && message.params.entry.level === "error" &&
-               (!message.params.entry.url || new URL(message.params.entry.url).origin === new URL(url).origin)) {
-      pageErrors.push(`${message.params.entry.text} ${message.params.entry.url || ""}`.trim());
-    }
-    const waiter = pending.get(message.id);
-    if (!waiter) return;
-    pending.delete(message.id);
-    if (message.error) waiter.reject(new Error(message.error.message));
-    else waiter.resolve(message.result);
-  };
-  await new Promise((resolve) => { socket.onopen = resolve; });
-
-  await send("Page.enable");
-  await send("Runtime.enable");
-  await send("Log.enable");
-  await send("Page.navigate", { url });
-  await inPage(`new Promise((resolve) => document.readyState === "complete" ? resolve() : addEventListener("load", resolve))`);
-  await inPage(helpers);
-  await inPage(`__check.until(() => /running in your browser/.test(document.querySelector("[data-repl-status]").textContent), "zisp to load")`);
+  await openRepl(chrome, url);
 
   expect("a value", await inPage(`__check.enter("(+ 1 2)")`), [["repl-output", "3"]]);
   expect("entered code is highlighted", await inPage(
@@ -186,13 +103,10 @@ try {
 } catch (error) {
   failures.push(String(error && error.stack ? error.stack : error));
 } finally {
-  socket?.close();
-  chrome.kill();
-  await new Promise((resolve) => chrome.once("exit", resolve));
-  await rm(profile, { recursive: true, force: true });
+  await chrome.close();
 }
 
-failures.push(...pageErrors.map((text) => `page error: ${text}`));
+failures.push(...chrome.pageErrors.map((text) => `page error: ${text}`));
 if (failures.length > 0) {
   console.error(failures.join("\n"));
   exit(1);

@@ -5,6 +5,15 @@ order: 27
 description: "Starting a zisp session from a Zig program, what a freestanding build leaves out, and supplying memory."
 toc: true
 ---
+zisp's build exports its runtime as the module `zisp`. In a project with
+a `build.zig.zon`, `zig fetch --save git+https://github.com/zisp-lang/zisp`
+adds the dependency, and `build.zig` imports the module:
+
+```zig
+const zisp = b.dependency("zisp", .{ .target = target, .optimize = optimize });
+exe.root_module.addImport("zisp", zisp.module("zisp"));
+```
+
 A Zig program starts a zisp session with `zisp.repl.Repl.init`, which
 takes the allocator for everything the session holds, a writer for what
 it prints, and an optional `std.Io` for files:

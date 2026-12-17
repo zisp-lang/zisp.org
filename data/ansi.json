@@ -1,0 +1,11 @@
+{
+  "run": "https://github.com/zisp-lang/zisp/actions/runs/1",
+  "date": "2026-12-08",
+  "commit": "abc",
+  "results": [
+    {"name": "zisp, interpreted", "passed": 21934, "ran": 21934, "percent": "100.00"},
+    {"name": "zisp, compiled", "passed": 21888, "ran": 21934, "percent": "99.79"},
+    {"name": "SBCL", "passed": 21766, "ran": 21942, "percent": "99.20"},
+    {"name": "CLISP", "passed": 21617, "ran": 21925, "percent": "98.60"}
+  ]
+}

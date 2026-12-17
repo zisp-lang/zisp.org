@@ -17,33 +17,30 @@
           </div>
         </div>
 
-        <div class="terminal">
+        <div class="terminal" data-example="memo.lisp" data-run="lisp">
           <div class="terminal-bar">
             <span class="terminal-dots"><span></span><span></span><span></span></span>
-            <span class="terminal-title">shapes.lisp</span>
+            <span class="terminal-title">memo.lisp</span>
           </div>
-          <div class="terminal-body"><code>(defclass point ()
-      ((x :initarg :x :reader x)
-       (y :initarg :y :reader y)))
+          <div class="terminal-body" data-file="memo.lisp"><code>(defmacro defmemo (name args &amp;body body)
+      `(let ((cache (make-hash-table :test 'equal)))
+         (defun ,name ,args
+           (let ((key (list ,@args)))
+             (or (gethash key cache)
+                 (setf (gethash key cache) (progn ,@body)))))))
 
-    (defgeneric norm (p))
+    (defmemo fib (n)
+      (if (&lt; n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
 
-    (defmethod norm ((p point))
-      (sqrt (+ (* (x p) (x p)) (* (y p) (y p)))))
-
-    (defun fact (n)
-      (if (&lt; n 2) 1 (* n (fact (1- n)))))
-
-    (format t "~A~%" (norm (make-instance 'point :x 3 :y 4)))
-    (format t "~A~%" (fact 25))
-    (format t "~A~%" (handler-case (/ 1 0)
-                       (division-by-zero () :caught)))</code></div>
+    (format t "~{~D~^ ~}~%" (loop for i below 15 collect (fib i)))
+    (format t "~D~%" (fib 100))
+    (format t "~R~%" (fib 20))</code></div>
           <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
-            <span class="terminal-title prompt">zisp shapes.lisp</span>
+            <span class="terminal-title prompt">zisp memo.lisp</span>
           </div>
-          <div class="terminal-body" style="padding-top: .8rem;"><code>5.0
-    15511210043330985984000000
-    CAUGHT</code></div>
+          <div class="terminal-body" data-output style="padding-top: .8rem;"><code>0 1 1 2 3 5 8 13 21 34 55 89 144 233 377
+    354224848179261915075
+    six thousand seven hundred sixty-five</code></div>
         </div>
       </div>
     </section>
@@ -58,20 +55,22 @@
 
         <div class="example-grid">
           <div class="example reveal">
-            <div class="terminal">
+            <div class="terminal" data-example="words.lisp" data-run="lisp">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
                 <span class="terminal-title">words.lisp</span>
               </div>
-              <div class="terminal-body"><code>(let ((counts (make-hash-table :test 'equal)))
+              <div class="terminal-body" data-file="words.lisp"><code>(let ((counts (make-hash-table :test 'equal))
+          (entries '()))
       (dolist (word '("bolt" "nut" "bolt" "washer" "nut" "bolt"))
         (incf (gethash word counts 0)))
-      (maphash (lambda (word n) (format t "~A ~D~%" word n))
-               counts))</code></div>
+      (maphash (lambda (word n) (push (cons word n) entries)) counts)
+      (dolist (entry (sort entries #'&gt; :key #'cdr))
+        (format t "~A ~D~%" (car entry) (cdr entry))))</code></div>
               <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
                 <span class="terminal-title prompt">zisp words.lisp</span>
               </div>
-              <div class="terminal-body" style="padding-top: .8rem;"><code>bolt 3
+              <div class="terminal-body" data-output style="padding-top: .8rem;"><code>bolt 3
     nut 2
     washer 1</code></div>
             </div>
@@ -79,12 +78,12 @@
           </div>
 
           <div class="example reveal">
-            <div class="terminal">
+            <div class="terminal" data-example="area.lisp" data-run="lisp">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
                 <span class="terminal-title">area.lisp</span>
               </div>
-              <div class="terminal-body"><code>(defclass circle () ((r :initarg :r)))
+              <div class="terminal-body" data-file="area.lisp"><code>(defclass circle () ((r :initarg :r)))
     (defclass square () ((side :initarg :side)))
 
     (defgeneric area (shape))
@@ -100,19 +99,19 @@
               <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
                 <span class="terminal-title prompt">zisp area.lisp</span>
               </div>
-              <div class="terminal-body" style="padding-top: .8rem;"><code>CIRCLE 3.14
+              <div class="terminal-body" data-output style="padding-top: .8rem;"><code>CIRCLE 3.14
     SQUARE 9.00</code></div>
             </div>
             <a class="example-link" href="/docs/clos">Read about CLOS →</a>
           </div>
 
           <div class="example reveal">
-            <div class="terminal">
+            <div class="terminal" data-example="counts.lisp" data-run="lisp">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
                 <span class="terminal-title">counts.lisp</span>
               </div>
-              <div class="terminal-body"><code>(defun parse-count (text)
+              <div class="terminal-body" data-file="counts.lisp"><code>(defun parse-count (text)
       (restart-case (or (parse-integer text :junk-allowed t)
                         (error "not a count: ~S" text))
         (use-zero () 0)))
@@ -124,19 +123,19 @@
               <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
                 <span class="terminal-title prompt">zisp counts.lisp</span>
               </div>
-              <div class="terminal-body" style="padding-top: .8rem;"><code>skipped: not a count: "n/a"
+              <div class="terminal-body" data-output style="padding-top: .8rem;"><code>skipped: not a count: "n/a"
     (12 0 7)</code></div>
             </div>
             <a class="example-link" href="/docs/conditions">Read about conditions and restarts →</a>
           </div>
 
           <div class="example reveal">
-            <div class="terminal">
+            <div class="terminal" data-example="libc.lisp" data-run="lisp">
               <div class="terminal-bar">
                 <span class="terminal-dots"><span></span><span></span><span></span></span>
                 <span class="terminal-title">libc.lisp</span>
               </div>
-              <div class="terminal-body"><code>(use-package "FFI")
+              <div class="terminal-body" data-file="libc.lisp"><code>(use-package "FFI")
     (defcfun "strlen" :size-t (s :string))
     (defcfun "atoi" :int (s :string))
     (defcfun "toupper" :int (c :int))
@@ -148,7 +147,7 @@
               <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
                 <span class="terminal-title prompt">zisp libc.lisp</span>
               </div>
-              <div class="terminal-body" style="padding-top: .8rem;"><code>6
+              <div class="terminal-body" data-output style="padding-top: .8rem;"><code>6
     42
     Q
     3</code></div>
@@ -158,6 +157,174 @@
         </div>
       </div>
     </section>
+
+    <section>
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="eyebrow">// beyond the standard</div>
+          <h2>What zisp adds.</h2>
+          <p>Embedding in Zig, macros that run Zig comptime, saved images, and calls to JavaScript.</p>
+        </div>
+
+        <div class="example-grid">
+          <div class="example reveal" data-example="tally" data-run="zig">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">build.zig</span>
+              </div>
+              <div class="terminal-body" data-file="build.zig"><code>const std = @import("std");
+
+    pub fn build(b: *std.Build) void {
+        const target = b.standardTargetOptions(.{});
+        const optimize = b.standardOptimizeOption(.{});
+        const zisp = b.dependency("zisp", .{ .target = target, .optimize = optimize });
+
+        const exe = b.addExecutable(.{
+            .name = "tally",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/main.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &amp;.{.{ .name = "zisp", .module = zisp.module("zisp") }},
+            }),
+        });
+        b.installArtifact(exe);
+
+        const run = b.addRunArtifact(exe);
+        b.step("run", "Run tally").dependOn(&amp;run.step);
+    }</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title">src/main.zig</span>
+              </div>
+              <div class="terminal-body" data-file="src/main.zig"><code>const std = @import("std");
+    const zisp = @import("zisp");
+
+    pub fn main(init: std.process.Init) !void {
+        var buffer: [4096]u8 = undefined;
+        var stdout = std.Io.File.Writer.initStreaming(std.Io.File.stdout(), init.io, &amp;buffer);
+
+        const repl = try zisp.repl.Repl.init(init.gpa, &amp;stdout.interface, null);
+        defer repl.deinit();
+
+        try repl.run(
+            \\(defun tally (items)
+            \\  (let ((counts '()))
+            \\    (dolist (item items counts)
+            \\      (incf (getf counts item 0)))))
+            \\(tally '(:bolt :nut :bolt :washer :bolt))
+        );
+        try stdout.interface.flush();
+    }</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title">shell</span>
+              </div>
+              <div class="terminal-body" data-transcript><code>$ zig fetch --save git+https://github.com/zisp-lang/zisp
+    $ zig build run
+    TALLY
+    (:WASHER 1 :NUT 1 :BOLT 3)</code></div>
+            </div>
+            <a class="example-link" href="/docs/embedding">Read about embedding zisp →</a>
+          </div>
+
+          <div class="example reveal">
+            <div class="terminal" data-example="limits.lisp" data-run="lisp">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">limits.lisp</span>
+              </div>
+              <div class="terminal-body" data-file="limits.lisp"><code>(use-package "ZIG")
+
+    (defmacro int-max (bits)
+      (comptime-eval (format nil "std.math.maxInt(i~D)" bits)))
+
+    (defun-checked scale ((x (signed-byte 32)) (factor (signed-byte 32)))
+        (signed-byte 32)
+      (* x factor))
+
+    (format t "~D ~D~%" (int-max 16) (int-max 64))
+    (format t "~D~%" (scale 6 7))
+    (handler-case
+        (eval '(defun-checked half ((x (signed-byte 32))) (signed-byte 32)
+                 (* x 0.5)))
+      (zig-type-error (e)
+        (format t "~S: ~A~%" (zig-type-error-form e) (zig-type-error-message e))))</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title prompt">zisp limits.lisp</span>
+              </div>
+              <div class="terminal-body" data-output style="padding-top: .8rem;"><code>32767 9223372036854775807
+    42
+    (* X 0.5): incompatible types: 'i32' and 'comptime_float'</code></div>
+            </div>
+            <a class="example-link" href="/docs/comptime-lisp">Read about Lisp macros that run Zig comptime →</a>
+          </div>
+
+          <div class="example reveal" data-example="parts" data-run="shell">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title">parts.lisp</span>
+              </div>
+              <div class="terminal-body" data-file="parts.lisp"><code>(defvar *prices* (make-hash-table :test 'equal))
+
+    (loop for (part cents) on '("bolt" 25 "nut" 10 "washer" 5) by #'cddr
+          do (setf (gethash part *prices*) cents))
+
+    (defun order-total (&amp;rest parts)
+      (reduce #'+ parts :key (lambda (part) (gethash part *prices*))))
+
+    (ext:save-image "parts.zimg")</code></div>
+              <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
+                <span class="terminal-title">shell</span>
+              </div>
+              <div class="terminal-body" data-transcript><code>$ zisp parts.lisp
+    $ zisp --image parts.zimg --batch --eval '(order-total "bolt" "bolt" "nut")'
+    60</code></div>
+            </div>
+            <a class="example-link" href="/docs/guide-saved-image">Read the saved-image guide →</a>
+          </div>
+
+          <div class="example reveal" data-example="js-call" data-run="browser">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="terminal-dots"><span></span><span></span><span></span></span>
+                <span class="terminal-title"><a href="/repl">zisp.org/repl</a></span>
+              </div>
+              <div class="terminal-body" data-transcript><code>* (js:call "Math.max" 3 9 4)
+    9
+    * (js:call "JSON.parse" "{\"sku\": \"A-100\", \"bins\": [3, 7]}")
+    (("sku" . "A-100") ("bins" . #(3 7)))
+    * (js:call "console.log" "hello from Lisp")
+    hello from Lisp
+    NIL</code></div>
+            </div>
+            <a class="example-link" href="/docs/wasm-interop">Read about JavaScript interop →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+%section#ansi-test
+  .container
+    .section-head.reveal
+      .eyebrow // ansi-test
+      %h2 ansi-test results.
+      %p Tests passed in the ansi-test suite, with every note switched on, in the <a href="#{data<ansi><run>}">GitHub CI run</a> of #{data<ansi><date>}.
+    .table-scroll.reveal
+      %table.api-table
+        %tr
+          %th Implementation
+          %th Passed
+          %th Ran
+          %th Percent
+        - for data<ansi><results> -> $row
+          %tr
+            %td= $row<name>
+            %td= $row<passed>
+            %td= $row<ran>
+            %td #{$row<percent>}%
+    %p
+      %a.example-link{href: '/docs/ansi-test'} Read about the ansi-test suite →
+:plain
 
     <section>
       <div class="container">
@@ -203,7 +370,7 @@
             <span class="card-link">Call some C →</span>
           </a>
 
-          <a class="card reveal" href="/docs/wasm">
+          <a class="card reveal" href="/repl">
             <div class="card-icon">≋</div>
             <h3>WebAssembly</h3>
             <p>A <code>wasm32-wasi</code> build for WASI hosts, and a <code>wasm32-freestanding</code> REPL for the browser that calls JavaScript through <code>js:call</code>.</p>
@@ -231,9 +398,36 @@
       <div class="container">
         <div class="section-head reveal">
           <div class="eyebrow">// install</div>
-          <h2>Build it from source.</h2>
-          <p>zisp needs Zig 0.17.1 and runs on Linux and macOS.</p>
+          <h2>Install with Homebrew.</h2>
+          <p>Homebrew installs the release binary on macOS and Linux.</p>
         </div>
+
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="terminal-dots"><span></span><span></span><span></span></span>
+            <span class="terminal-title">shell</span>
+            <button class="code-copy" type="button" aria-label="Copy code">copy</button>
+          </div>
+          <div class="terminal-body"><code>brew tap zisp-lang/zisp
+    brew trust zisp-lang/zisp
+    brew install zisp-lang/zisp/zisp</code></div>
+        </div>
+
+        <p style="margin-top: 1.2rem;">
+          Homebrew loads formulae from a third-party tap only after <code>brew trust</code>.
+          <code>zisp</code> with no arguments starts the REPL.
+          <a href="/docs/cli">Command-line interface</a> lists the options for evaluating forms,
+          loading files, and running scripts.
+        </p>
+
+        <p>
+          Each <a href="https://github.com/zisp-lang/zisp/releases" target="_blank" rel="noopener">release on GitHub</a>
+          has a <code>.tar.gz</code> of the binary for aarch64 and x86_64 macOS and Linux, each with a
+          <code>.sha256</code> file. The Linux binaries are statically linked.
+        </p>
+
+        <h3 style="margin-top: 2rem;">Build it from source</h3>
+        <p>zisp needs Zig 0.17.1.</p>
 
         <div class="terminal">
           <div class="terminal-bar">
@@ -246,11 +440,5 @@
     zig build -Doptimize=ReleaseFast
     zig-out/bin/zisp</code></div>
         </div>
-
-        <p style="margin-top: 1.2rem;">
-          <code>zig-out/bin/zisp</code> with no arguments starts the REPL.
-          <a href="/docs/cli">Command-line interface</a> lists the options for evaluating forms,
-          loading files, and running scripts.
-        </p>
       </div>
     </section>
