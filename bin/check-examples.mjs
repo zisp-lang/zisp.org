@@ -114,6 +114,31 @@ function serve(root) {
   return new Promise((ready) => server.listen(0, "127.0.0.1", () => ready(server)));
 }
 
+// The narrowest widths with one column and with two, and wider ones.
+const desktopWidths = [921, 1200, 1201, 1280, 1920];
+
+async function codeOverflow(chrome, origin) {
+  const overflows = [];
+  await chrome.send("Page.navigate", { url: `${origin}/index.html` });
+  for (const width of desktopWidths) {
+    await chrome.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    const wide = await chrome.inPage(`(async () => {
+      await new Promise((resolve) => document.readyState === "complete" ? resolve() : addEventListener("load", resolve));
+      await document.fonts.ready;
+      return [...document.querySelectorAll(".terminal-body")]
+        .filter((body) => body.scrollWidth > body.clientWidth)
+        .map((body) => {
+          const example = body.closest("[data-example]")?.dataset.example || "install";
+          const longest = Math.max(...body.textContent.split("\\n").map((line) => line.length));
+          const fits = Math.floor(longest * body.clientWidth / body.scrollWidth);
+          return \`\${example} \${body.dataset.file || "output"}: \${longest} columns where \${fits} fit\`;
+        });
+    })()`);
+    for (const text of wide) overflows.push(`${text}, at ${width} pixels wide`);
+  }
+  return overflows;
+}
+
 async function runInBrowser(examples) {
   const server = await serve(join(site, "public"));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -130,6 +155,7 @@ async function runInBrowser(examples) {
       }
       results.set(example.name, actual);
     }
+    results.overflows = await codeOverflow(chrome, origin);
   } finally {
     await chrome.close();
     server.close();
@@ -147,6 +173,7 @@ const scratch = await realpath(await mkdtemp(join(tmpdir(), "zisp-examples-")));
 
 try {
   const browserResults = await runInBrowser(examples.filter((example) => example.run === "browser"));
+  failures.push(...browserResults.overflows);
 
   for (const example of examples) {
     const directory = join(scratch, example.name);

@@ -27,12 +27,14 @@
          (defun ,name ,args
            (let ((key (list ,@args)))
              (or (gethash key cache)
-                 (setf (gethash key cache) (progn ,@body)))))))
+                 (setf (gethash key cache)
+                       (progn ,@body)))))))
 
     (defmemo fib (n)
       (if (&lt; n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
 
-    (format t "~{~D~^ ~}~%" (loop for i below 15 collect (fib i)))
+    (format t "~{~D~^ ~}~%"
+            (loop for i below 15 collect (fib i)))
     (format t "~D~%" (fib 100))
     (format t "~R~%" (fib 20))</code></div>
           <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
@@ -178,7 +180,10 @@
     pub fn build(b: *std.Build) void {
         const target = b.standardTargetOptions(.{});
         const optimize = b.standardOptimizeOption(.{});
-        const zisp = b.dependency("zisp", .{ .target = target, .optimize = optimize });
+        const zisp = b.dependency("zisp", .{
+            .target = target,
+            .optimize = optimize,
+        });
 
         const exe = b.addExecutable(.{
             .name = "tally",
@@ -186,9 +191,9 @@
                 .root_source_file = b.path("src/main.zig"),
                 .target = target,
                 .optimize = optimize,
-                .imports = &amp;.{.{ .name = "zisp", .module = zisp.module("zisp") }},
             }),
         });
+        exe.root_module.addImport("zisp", zisp.module("zisp"));
         b.installArtifact(exe);
 
         const run = b.addRunArtifact(exe);
@@ -202,9 +207,14 @@
 
     pub fn main(init: std.process.Init) !void {
         var buffer: [4096]u8 = undefined;
-        var stdout = std.Io.File.Writer.initStreaming(std.Io.File.stdout(), init.io, &amp;buffer);
+        var stdout = std.Io.File.Writer.initStreaming(
+            std.Io.File.stdout(),
+            init.io,
+            &amp;buffer,
+        );
+        const out = &amp;stdout.interface;
 
-        const repl = try zisp.repl.Repl.init(init.gpa, &amp;stdout.interface, null);
+        const repl = try zisp.repl.Repl.init(init.gpa, out, null);
         defer repl.deinit();
 
         try repl.run(
@@ -214,7 +224,7 @@
             \\      (incf (getf counts item 0)))))
             \\(tally '(:bolt :nut :bolt :washer :bolt))
         );
-        try stdout.interface.flush();
+        try out.flush();
     }</code></div>
               <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
                 <span class="terminal-title">shell</span>
@@ -245,10 +255,12 @@
     (format t "~D ~D~%" (int-max 16) (int-max 64))
     (format t "~D~%" (scale 6 7))
     (handler-case
-        (eval '(defun-checked half ((x (signed-byte 32))) (signed-byte 32)
+        (eval '(defun-checked half ((x (signed-byte 32)))
+                   (signed-byte 32)
                  (* x 0.5)))
       (zig-type-error (e)
-        (format t "~S: ~A~%" (zig-type-error-form e) (zig-type-error-message e))))</code></div>
+        (format t "~S: ~A~%"
+                (zig-type-error-form e) (zig-type-error-message e))))</code></div>
               <div class="terminal-bar" style="border-top: 1px solid var(--border); border-bottom: 0;">
                 <span class="terminal-title prompt">zisp limits.lisp</span>
               </div>
@@ -270,7 +282,7 @@
     (loop for (part cents) on '("bolt" 25 "nut" 10 "washer" 5) by #'cddr
           do (setf (gethash part *prices*) cents))
 
-    (defun order-total (&amp;rest parts)
+    (defun total (&amp;rest parts)
       (reduce #'+ parts :key (lambda (part) (gethash part *prices*))))
 
     (ext:save-image "parts.zimg")</code></div>
@@ -278,8 +290,8 @@
                 <span class="terminal-title">shell</span>
               </div>
               <div class="terminal-body" data-transcript><code>$ zisp parts.lisp
-    $ zisp --image parts.zimg --batch --eval '(order-total "bolt" "bolt" "nut")'
-    60</code></div>
+    $ zisp --image parts.zimg --batch --eval '(total "bolt" "nut")'
+    35</code></div>
             </div>
             <a class="example-link" href="/docs/guide-saved-image">Read the saved-image guide →</a>
           </div>

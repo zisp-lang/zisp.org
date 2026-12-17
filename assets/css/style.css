@@ -335,7 +335,7 @@ section.tight { padding: 2.5rem 0; }
 }
 .hero-grid > * { min-width: 0; }
 
-@media (max-width: 920px) {
+@media (max-width: 1200px) {
   .hero-grid { grid-template-columns: 1fr; gap: 2.5rem; }
 }
 
@@ -512,7 +512,7 @@ section.tight { padding: 2.5rem 0; }
 }
 .example-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 
-@media (max-width: 920px) {
+@media (max-width: 1200px) {
   .example-grid { grid-template-columns: 1fr; }
 }
 
