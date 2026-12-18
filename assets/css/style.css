@@ -1223,6 +1223,10 @@ p code, li code, td code {
 .repl-page { padding-top: 2.5rem; padding-bottom: 3rem; }
 .repl-page .doc-title { margin-bottom: .5rem; }
 .repl-lede { margin: 0 0 1.5rem; color: var(--muted); }
+
+.install-page { padding-top: 2.5rem; padding-bottom: 3rem; }
+.install-page h2 { font-size: 1.4rem; margin: 2rem 0 .6rem; }
+.install-page .terminal { margin: 1rem 0 1.2rem; }
 .repl-about { margin-top: 1.4rem; font-size: .85rem; color: var(--muted); }
 .repl-about p { margin: 0; }
 .repl { display: flex; flex-direction: column; }

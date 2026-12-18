@@ -117,9 +117,19 @@ function serve(root) {
 // The narrowest widths with one column and with two, and wider ones.
 const desktopWidths = [921, 1200, 1201, 1280, 1920];
 
+// The pages with code blocks: the examples on the home page and the
+// commands on the install page.
+const codePages = ["index.html", "install.html"];
+
 async function codeOverflow(chrome, origin) {
   const overflows = [];
-  await chrome.send("Page.navigate", { url: `${origin}/index.html` });
+  for (const page of codePages) overflows.push(...await pageOverflow(chrome, origin, page));
+  return overflows;
+}
+
+async function pageOverflow(chrome, origin, page) {
+  const overflows = [];
+  await chrome.send("Page.navigate", { url: `${origin}/${page}` });
   for (const width of desktopWidths) {
     await chrome.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
     const wide = await chrome.inPage(`(async () => {
@@ -128,7 +138,7 @@ async function codeOverflow(chrome, origin) {
       return [...document.querySelectorAll(".terminal-body")]
         .filter((body) => body.scrollWidth > body.clientWidth)
         .map((body) => {
-          const example = body.closest("[data-example]")?.dataset.example || "install";
+          const example = body.closest("[data-example]")?.dataset.example || "${page}";
           const longest = Math.max(...body.textContent.split("\\n").map((line) => line.length));
           const fits = Math.floor(longest * body.clientWidth / body.scrollWidth);
           return \`\${example} \${body.dataset.file || "output"}: \${longest} columns where \${fits} fit\`;

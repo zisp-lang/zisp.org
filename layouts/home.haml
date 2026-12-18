@@ -8,7 +8,7 @@
   != body
 :plain
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#install">
+            <a class="btn btn-primary" href="/install">
               Install
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
             </a>
@@ -406,51 +406,3 @@
       </div>
     </section>
 
-    <section id="install">
-      <div class="container">
-        <div class="section-head reveal">
-          <div class="eyebrow">// install</div>
-          <h2>Install with Homebrew.</h2>
-          <p>Homebrew installs the release binary on macOS and Linux.</p>
-        </div>
-
-        <div class="terminal">
-          <div class="terminal-bar">
-            <span class="terminal-dots"><span></span><span></span><span></span></span>
-            <span class="terminal-title">shell</span>
-            <button class="code-copy" type="button" aria-label="Copy code">copy</button>
-          </div>
-          <div class="terminal-body"><code>brew tap zisp-lang/zisp
-    brew trust zisp-lang/zisp
-    brew install zisp-lang/zisp/zisp</code></div>
-        </div>
-
-        <p style="margin-top: 1.2rem;">
-          Homebrew loads formulae from a third-party tap only after <code>brew trust</code>.
-          <code>zisp</code> with no arguments starts the REPL.
-          <a href="/docs/cli">Command-line interface</a> lists the options for evaluating forms,
-          loading files, and running scripts.
-        </p>
-
-        <p>
-          Each <a href="https://github.com/zisp-lang/zisp/releases" target="_blank" rel="noopener">release on GitHub</a>
-          has a <code>.tar.gz</code> of the binary for aarch64 and x86_64 macOS and Linux, each with a
-          <code>.sha256</code> file. The Linux binaries are statically linked.
-        </p>
-
-        <h3 style="margin-top: 2rem;">Build it from source</h3>
-        <p>zisp needs Zig 0.17.1.</p>
-
-        <div class="terminal">
-          <div class="terminal-bar">
-            <span class="terminal-dots"><span></span><span></span><span></span></span>
-            <span class="terminal-title">shell</span>
-            <button class="code-copy" type="button" aria-label="Copy code">copy</button>
-          </div>
-          <div class="terminal-body"><code>git clone https://github.com/zisp-lang/zisp
-    cd zisp
-    zig build -Doptimize=ReleaseFast
-    zig-out/bin/zisp</code></div>
-        </div>
-      </div>
-    </section>

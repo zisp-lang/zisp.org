@@ -22,6 +22,13 @@ tenured space has grown fourfold since the last, and never below
 `*gc-major-floor*`, where there is nothing to reclaim yet. `(room)`
 reports both counts, as `:collections` and `:major-collections`.
 
+The contents of strings, arrays, bignums, and hash tables are held
+outside the regions. A major collection is also due once those contents
+have grown by half of what the last major collection left, and by at
+least 64 MB. A loop that makes large arrays and drops them reclaims them
+as it goes, even though each array's header takes only a few bytes of a
+region.
+
 A fresh session has run seven minor collections loading its boot
 sources and no major one. `(room)` prints the live bytes and the
 collection count, then returns the property list:
@@ -289,10 +296,9 @@ follow. What it refers to is reclaimed as if nothing held it, and
 `(values obj t)`. The second value is what tells a broken pointer from
 one that was handed nil to begin with.
 
-Each form below is a top-level form in a file passed to `--load`, since
-`(gc)` runs when the evaluator is next back at the top level. The first
-`(gc)` copies the young objects out of the nursery and the second
-reclaims the tenured list nothing refers to:
+`(gc)` marks and sweeps the whole heap where it is called, and copies
+the young objects out of the nursery once the evaluator is next back at
+the top level. One call reclaims the list nothing refers to:
 
 ```lisp
 (defvar *config* (list :host "db1" :port 5432))
@@ -304,7 +310,6 @@ reclaims the tenured list nothing refers to:
 ; => ((:READING 21.5) T)
 
 (setq *temp* nil)
-(gc)
 (gc)
 
 (multiple-value-list (ext:weak-pointer-value *to-config*))

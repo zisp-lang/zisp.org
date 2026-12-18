@@ -1,0 +1,45 @@
+%article.install-page.container
+  %h1.doc-title Install
+  :plain
+    <h2>Install with Homebrew</h2>
+    <p>Homebrew installs the release binary on macOS and Linux.</p>
+
+    <div class="terminal">
+      <div class="terminal-bar">
+        <span class="terminal-dots"><span></span><span></span><span></span></span>
+        <span class="terminal-title">shell</span>
+        <button class="code-copy" type="button" aria-label="Copy code">copy</button>
+      </div>
+      <div class="terminal-body"><code>brew tap zisp-lang/zisp
+    brew trust zisp-lang/zisp
+    brew install zisp-lang/zisp/zisp</code></div>
+    </div>
+
+    <p>
+      Homebrew loads formulae from a third-party tap only after <code>brew trust</code>.
+      <code>zisp</code> with no arguments starts the REPL.
+      <a href="/docs/cli">Command-line interface</a> lists the options for evaluating forms,
+      loading files, and running scripts.
+    </p>
+
+    <h2>Download a release</h2>
+    <p>
+      Each <a href="https://github.com/zisp-lang/zisp/releases" target="_blank" rel="noopener">release on GitHub</a>
+      has a <code>.tar.gz</code> of the binary for aarch64 and x86_64 macOS and Linux, each with a
+      <code>.sha256</code> file. The Linux binaries are statically linked.
+    </p>
+
+    <h2>Build it from source</h2>
+    <p>zisp needs Zig 0.17.1.</p>
+
+    <div class="terminal">
+      <div class="terminal-bar">
+        <span class="terminal-dots"><span></span><span></span><span></span></span>
+        <span class="terminal-title">shell</span>
+        <button class="code-copy" type="button" aria-label="Copy code">copy</button>
+      </div>
+      <div class="terminal-body"><code>git clone https://github.com/zisp-lang/zisp
+    cd zisp
+    zig build -Doptimize=ReleaseFast
+    zig-out/bin/zisp</code></div>
+    </div>

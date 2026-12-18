@@ -119,11 +119,11 @@ what a minor and a major collection each cover.
 
 ### `ext:gc` &optional *ignored*
 
-Asks for a collection and returns `T`. The collection runs once the
-evaluator is next back at a top-level form, which is the point where
-every live value is known to the root scan. A collection asked for this
-way is always a major one. The optional argument is accepted and
-ignored.
+Runs a major collection where it is called and returns `T`. That
+collection marks and sweeps in place. A second one runs once the
+evaluator is next back at a top-level form, the point where every live
+value is known to the root scan, and copies the young objects out of the
+nursery. The optional argument is accepted and ignored.
 
 `room` prints a summary to `*standard-output*` as well as returning its
 figures, so the helper below sends that summary nowhere:
@@ -135,14 +135,14 @@ figures, so the helper below sends that summary nowhere:
     (getf (room) name)))
 (defun collect-now () (gc) (figure :collections))
 (defvar *before* (figure :collections))
-(- (collect-now) *before*)                          ; => 0
-(- (figure :collections) *before*)                  ; => 1
+(- (collect-now) *before*)                          ; => 1
+(- (figure :collections) *before*)                  ; => 2
 (handler-case (gc :full :now) (program-error (e) (type-of e)))
 ; => PROGRAM-ERROR
 ```
 
-The call inside `collect-now` counts no collection, since the
-collection has not run yet. The next top-level form sees it.
+The call inside `collect-now` counts the collection it ran. The next
+top-level form also sees the one that ran at the top level.
 
 ### `ext:*gc-trigger*`
 
@@ -155,10 +155,10 @@ often:
 (defparameter *gc-trigger* 262144)
 (defvar *start* (figure :collections))
 (dotimes (i 200000) (cons i i))
-(- (figure :collections) *start*)                   ; => 4
+(- (figure :collections) *start*)                   ; => 5
 ```
 
-The same loop at the default trigger runs 2 collections.
+The same loop at the default trigger runs 4 collections.
 
 ### `ext:*gc-nursery-bytes*`
 
@@ -206,8 +206,8 @@ Without the `defparameter`, the same file runs 2 major collections.
 
 ### `ext:*gc-verbose*`
 
-When true, each collection prints the live bytes and how many bytes it
-reclaimed. The default is `NIL`. `readings.lisp`:
+When true, each collection that runs at a top-level form prints the live
+bytes and how many bytes it reclaimed. The default is `NIL`. `readings.lisp`:
 
 ```lisp
 (defvar *readings* (make-list 50000 :initial-element 21.5))
@@ -219,7 +219,7 @@ reclaimed. The default is `NIL`. `readings.lisp`:
 
 ```sh
 $ zisp -q --batch --load readings.lisp
-;; GC: 1258704 bytes live, 559000 reclaimed
+;; GC: 1293520 bytes live, 362696 reclaimed
 ```
 
 ## Weak pointers and finalization
@@ -237,8 +237,7 @@ follow, so it does not keep *object* alive.
 Returns two values: the object and `T` while the pointer still refers to
 it, `NIL` and `NIL` once a collection has reclaimed it. The second value
 tells a broken pointer from one made to `NIL`. A fixnum or other
-immediate value is never reclaimed. The first `(gc)` below copies the
-list out of the nursery, and the second reclaims it:
+immediate value is never reclaimed. The `(gc)` below reclaims the list:
 
 ```lisp
 (defvar *readings* (list 18.5 19.0 21.5))
@@ -246,7 +245,6 @@ list out of the nursery, and the second reclaims it:
 (multiple-value-list (ext:weak-pointer-value *to-readings*))
 ; => ((18.5 19.0 21.5) T)
 (setq *readings* nil)
-(gc)
 (gc)
 (multiple-value-list (ext:weak-pointer-value *to-readings*))
 ; => (NIL NIL)
