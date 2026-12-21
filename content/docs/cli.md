@@ -70,6 +70,26 @@ $ zisp -q --read-only init.lisp
 OK init.lisp forms=1
 ```
 
+## Line editing
+
+When standard input and standard output are both terminals, the REPL reads
+each line with these keys:
+
+| Key | Action |
+|-----|--------|
+| Left, Right, Ctrl-B, Ctrl-F | Move the cursor one character |
+| Home, End, Ctrl-A, Ctrl-E | Move to the start or the end of the line |
+| Backspace, Ctrl-H | Delete the character before the cursor |
+| Delete, Ctrl-D | Delete the character under the cursor |
+| Ctrl-K | Delete from the cursor to the end of the line |
+| Ctrl-U | Delete from the start of the line to the cursor |
+| Up, Ctrl-P | Show the previous line entered |
+| Down, Ctrl-N | Show the next line entered |
+| Ctrl-D on an empty line | End the input |
+
+Text typed goes in at the cursor. Input that is not a terminal, such as a
+pipe or a file, is read as it comes.
+
 ## Exit codes
 
 | Code | Meaning |
