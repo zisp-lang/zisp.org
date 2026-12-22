@@ -24,6 +24,7 @@ zisp [OPTIONS] [FILE [ARGS...]]
 | `--script FILE` | Treat FILE as a script; remaining args bound to `*command-line-arguments*`. |
 | `--read-only FILE` | Parse FILE without evaluating; report parse-rate. |
 | `--image FILE` | Start from an image `ext:save-image` wrote, instead of the boot sources. |
+| `--heap-size SIZE` | Limit the heap to SIZE: a whole number of bytes, or one followed by `KB`, `MB` or `GB`. The default is half the machine's memory. See [the heap limit](/docs/gc#the-heap-limit). |
 | `--` | End of options |
 
 Options and positional arguments are processed left to right. `--eval` and

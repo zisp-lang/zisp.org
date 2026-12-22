@@ -247,7 +247,9 @@ collected heap does not own is followed whatever the reach, having
 neither a mark bit nor a card.
 
 The traversal runs off an explicit worklist rather than the host stack,
-so a list of a million cells marks without overflowing. The mark bit
+so a list of a million cells marks without overflowing. A cons pushes
+its cdr before its car, so the car is visited first and walking down a
+list keeps one entry on the worklist rather than one for every cell. The mark bit
 doubles as the record of what has been descended into, so a cycle stops
 on its second visit. Two things live outside the collected heap and
 need their own visited sets: symbols, which come from the interner's
@@ -569,3 +571,38 @@ single one, and `:gc-pauses` a count per order of magnitude, longest
 bucket last. Every collection lands in a bucket, so the buckets add up to
 `:collections`. [Performance baseline](/docs/perf-baseline) records what those numbers come
 to on a run built for speed, and what they are held to.
+
+## The heap limit
+
+The heap may hold as many bytes as `--heap-size` gives, counting
+objects and the storage they own, such as string characters and array
+elements. The default is half the machine's memory. An allocation that
+would go past the limit first runs a major collection. When that
+collection cannot make room, the allocation is refused and zisp signals
+`storage-condition`, reporting "Heap exhausted.", instead of asking the
+operating system for more:
+
+```sh
+$ zisp -q --heap-size 64MB --batch \
+    --eval '(defvar *kept* nil)' \
+    --eval '(handler-case (loop (push (cons 1 2) *kept*))
+              (storage-condition (c) (setq *kept* nil) (princ-to-string c)))' \
+    --eval '(length (make-list 1000))'
+*KEPT*
+"Heap exhausted."
+1000
+```
+
+An array or string larger than the limit is refused before any of its
+storage is asked for:
+
+```lisp
+(handler-case (make-array (expt 2 40)) (storage-condition () :refused))
+; => :REFUSED
+```
+
+What the program held when the heap ran out is still held while the
+handlers run, so they may allocate up to 4 MB past the limit. That
+reserve stays open until a collection gets the heap back under the
+limit. Running out of the reserve as well is not offered to the
+handlers a second time.
