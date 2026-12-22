@@ -756,3 +756,15 @@ An unknown external format signals a type error:
   out)
 ; signals TYPE-ERROR
 ```
+
+`load` and `compile-file` take the same `:external-format` values and
+read the source file in that format:
+
+```lisp
+(with-open-file (out "latin.lisp" :direction :output :if-exists :supersede
+                                  :external-format :latin-1)
+  (write-line "(defparameter *greeting* \"café\")" out))
+(load "latin.lisp" :external-format :latin-1)                  ; => T
+(char-code (char *greeting* 3))                                ; => 233
+(load (compile-file "latin.lisp" :external-format :latin-1))   ; => T
+```
