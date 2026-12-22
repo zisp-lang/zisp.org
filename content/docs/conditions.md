@@ -394,8 +394,9 @@ a `control-error` where there is none; the others return nil.
 
 `invoke-debugger` calls the function in `*debugger-hook*` with the
 condition and the hook itself, binding `*debugger-hook*` to nil while it
-runs. An `error` that no handler takes goes to `invoke-debugger`, so the
-hook sees every unhandled error. A hook usually leaves with a non-local
+runs. An `error` that no handler takes goes to `invoke-debugger`, and so
+does a failure a native raised, such as `(car 5)`, so the hook sees every
+unhandled error. A hook usually leaves with a non-local
 exit. Where there is no hook, or the hook returns, the REPL enters the
 default debugger. In batch mode (`--eval`, `--load`, a script) there is
 no one to ask, so the condition unwinds to whatever catches it, and the
@@ -525,6 +526,22 @@ hook or the debugger, the backtrace starts at the call that signaled.
 ;;     ("DESCEND" ("/path/descend.lisp" 7 5) (2)))
 ```
 
-A call in tail position replaces the frame that made it, so that frame is
-not in the backtrace. Calls to `error`, `cerror`, `signal`, `warn`,
-`break` and `invoke-debugger` keep the frame that made them.
+A call in tail position replaces the frame that made it. The backtrace
+lists the replaced call after the call that replaced it, with its
+arguments, keeping the newest eight for one call. Here `outer` calls
+`inner` in tail position:
+
+```lisp
+(defun inner (x) (car x))
+(defun outer () (inner 5))
+
+(block captured
+  (let ((*debugger-hook* (lambda (c hook) (declare (ignore c hook))
+                           (return-from captured (ext:backtrace)))))
+    (outer)))
+;; => (("INNER" ("/path/outer.lisp" 2 17) (5))
+;;     ("OUTER" ("/path/outer.lisp" 7 5) NIL))
+```
+
+Calls to `error`, `cerror`, `signal`, `warn`, `break` and
+`invoke-debugger` keep the frame that made them.

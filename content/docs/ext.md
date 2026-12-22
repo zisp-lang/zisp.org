@@ -331,9 +331,9 @@ hook or the debugger, it starts at the call that signaled.
 (ext:backtrace)                                     ; => NIL
 ```
 
-A call in tail position replaces its caller's frame, so that caller is
-not in the list. That is why `check-stock` binds the result before
-returning it.
+A call in tail position replaces its caller's frame. The list still
+holds the caller, after the call that replaced it, keeping the newest
+eight for one call.
 
 ### `ext:*tco-frame-counter*`
 
