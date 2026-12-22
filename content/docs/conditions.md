@@ -485,6 +485,25 @@ to the outer one.
 handler sees its condition. Its `continue` restart returns nil from the
 call.
 
+At a terminal, Ctrl-C while a form runs signals `ext:interactive-interrupt`
+under a `continue` restart that resumes the form. With no handler for it,
+the REPL enters the debugger:
+
+```
+* (loop)
+;; Debugger entered on INTERACTIVE-INTERRUPT:
+;;   Interactive interrupt.
+;; Restarts:
+;;   0: [CONTINUE] Resume the interrupted form.
+;;   1: [ABORT] Return to the top level.
+Debug> :abort
+;; Aborted.
+* 
+```
+
+A Ctrl-C typed while the REPL or the debugger waits for a line is
+dropped.
+
 ## Backtraces
 
 `ext:backtrace` returns the calls in progress, innermost first, each as

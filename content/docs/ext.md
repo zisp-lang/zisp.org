@@ -422,6 +422,18 @@ read position has moved past the byte, so the next read starts after it.
 ; => (DECODING-ERROR T T "")
 ```
 
+### `ext:interactive-interrupt`
+
+A condition type, a subtype of `serious-condition` and not of `error`.
+Ctrl-C at the REPL signals it while a form runs, under a `continue`
+restart that resumes the form. A handler for `error` does not take it:
+
+```lisp
+(handler-case (loop)
+  (ext:interactive-interrupt () :stopped))
+; Ctrl-C => :STOPPED
+```
+
 ## The compiler
 
 [Bytecode](/docs/bytecode) describes the compiler these variables
