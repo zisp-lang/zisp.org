@@ -108,17 +108,19 @@ among the file's code sections, from 0:
 | slot names, s | 4 |
 | source positions, p | 4 |
 | the source file's name: an object index, or `0xFFFFFFFF` for none | 4 |
-| zero, so the words start at a multiple of 8 | 4 |
+| slots that hold a function `flet` or `labels` bound, f | 4 |
 | the instruction words | 4w |
 | each constant as an object index | 4c |
 | each jump table: its length n, then n offsets | 4 + 4n each |
 | each slot's name as an object index, `0xFFFFFFFF` for a slot the compiler made | 4s |
 | each source position: the offset of its instruction, its line and its column | 12p |
+| each slot that holds a local function, by number | 4f |
 
 The first section of `temps.zfasl` is a code section of 84 bytes. Its
 fields read: no name, no parameters, flags 2, no other slots, at most 3
 values on the stack, no call sites, 5 instruction words, 2 constants, no
-jump tables, slot names or source positions, and no source file name.
+jump tables, slot names, source positions or local function slots, and
+no source file name.
 The 5 words start at `0x68` and the two constant indices, 0 and 3,
 follow them:
 
@@ -290,7 +292,10 @@ instruction set hash changes whenever an instruction is added, removed
 or reordered, since either makes what an older zisp wrote mean
 something else. The minor version changes when a section kind is added
 that a loader can skip: a loader passes over a section of a kind it does
-not know, using its length. This zisp writes version 1.0.
+not know, using its length. The count of slots that hold a local
+function was a zero field before, so an older fasl reads as having none,
+and an older loader passes over the slot numbers by the section's length.
+This zisp writes version 1.0.
 
 ```zig
 pub const MAGIC = "ZISPFASL";

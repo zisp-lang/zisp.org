@@ -428,11 +428,18 @@ Debug>
 
 | Input | What it does |
 |---|---|
+| `:help` | lists the commands |
 | an integer | invokes the restart listed under it |
 | `:r NAME` | invokes the restart of that name |
-| `:b` | prints the backtrace |
-| any other form | evaluates it where the condition was signaled and prints its values |
+| `:abort`, `:continue`, or another restart's name as a keyword | invokes the innermost restart of that name |
+| `:backtrace`, or `:b` | prints the calls in progress, innermost first, one per line with the file, line and column each was written at |
+| `:frame N` | selects call N of the backtrace |
+| `:locals` | prints the variables of the selected call |
+| `:source` | prints the form that made the selected call |
+| any other form | evaluates it with the selected call's variables in scope and prints its values |
 | end of input, or input that does not read | invokes the innermost `abort` restart |
+
+The call that signaled is selected when the debugger starts.
 
 Fed this input on standard input, `zisp -q < booking.txt`:
 
@@ -475,12 +482,62 @@ Debug> ;; Aborted.
 * 
 ```
 
+With `seats.lisp` holding
+
+```lisp
+(defun seat-row (seat)
+  (car seat))
+(defun assign-seats (count)
+  (let ((first-seat (* count 10)))
+    (list (seat-row first-seat))))
+(assign-seats 3)
+```
+
+this input selects the call to `assign-seats`, prints its variables and
+the form that called it, and evaluates a form with them:
+
+```
+(load "seats.lisp")
+:backtrace
+:locals
+:frame 1
+:locals
+:source
+(+ first-seat 1)
+:abort
+```
+
+```
+* ;; Debugger entered on TYPE-ERROR:
+;;   30 is not of type LIST.
+;; Restarts:
+;;   0: [ABORT] Return to the top level.
+Debug> ;;   0: (SEAT-ROW 30) at seats.lisp:5:11
+;;   1: (ASSIGN-SEATS 3) at seats.lisp:6:1
+;;   2: (LOAD "seats.lisp")
+;;   3: (%EVAL-WITH-ABORT (LOAD "seats.lisp"))
+Debug> ;;   SEAT = 30
+Debug> ;;   1: (ASSIGN-SEATS 3) at seats.lisp:6:1
+Debug> ;;   COUNT = 3
+;;   FIRST-SEAT = 30
+Debug> ;; (ASSIGN-SEATS 3)
+Debug> 31
+Debug> ;; Aborted.
+* 
+```
+
+A file under the current directory is named relative to it. `:locals`
+lists the outermost binding first, and a name bound again further in
+once, with the inner value. A call a tail call replaced is listed in the
+backtrace, but its variables are not kept. A compiled function's
+variables are listed unless it was compiled with `(debug 0)`, and a form
+evaluated in its call sees copies of them, so assigning one changes only
+the copy.
+
 A restart with an `:interactive` function, such as `use-value` for an
-unbound variable, asks for its arguments. A form is evaluated with the
-lexical bindings of the place the condition was signaled from, so a
-`let` variable there can be read. An error in such a form enters a
-debugger one level in, prompting `Debug[2]>`, whose first restart returns
-to the outer one.
+unbound variable, asks for its arguments. An error in a form typed at
+the debugger enters a debugger one level in, prompting `Debug[2]>`,
+whose first restart returns to the outer one.
 
 `(break "Pausing at ~a." x)` enters the debugger without signaling, so no
 handler sees its condition. Its `continue` restart returns nil from the

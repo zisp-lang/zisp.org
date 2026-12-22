@@ -126,13 +126,13 @@ an offset that is a multiple of 8.
 | 20 | 4 | section count |
 | 24 | 8 | length of the whole file in bytes |
 
-The header of `inventory.zimg`: little-endian, version 3.0, six
-sections, and a length of `0x1841c8` bytes:
+The header of `inventory.zimg`: little-endian, version 4.0, six
+sections, and a length of `0x18f8b8` bytes:
 
 ```sh
 $ xxd inventory.zimg | head -2
-00000000: 5a49 5350 494d 4700 0100 0000 0300 0000  ZISPIMG.........
-00000010: 9716 516b 0600 0000 c841 1800 0000 0000  ..Qk.....A......
+00000000: 5a49 5350 494d 4700 0100 0000 0400 0000  ZISPIMG.........
+00000010: 9716 516b 0600 0000 b8f8 1800 0000 0000  ..Qk............
 ```
 
 ### Sections
@@ -151,8 +151,9 @@ to a multiple of 8. An image holds, in this order:
    other slots, the most values it keeps on the stack and its call
    sites, then its instruction words starting at a multiple of 8 within
    the file, its constants as references, its jump tables, each slot's
-   name as a reference, its source positions, and its source file's
-   name.
+   name as a reference, its source positions, the slots that hold a
+   function `flet` or `labels` bound, as a count and then each slot's
+   number, and its source file's name.
 3. **Packages** (kind 3): a count, then for each package its name, its
    nicknames, and the indices of the packages it uses.
 4. **Objects** (kind 4): a count, then each object as a tag and its
@@ -344,11 +345,11 @@ A file whose major version, or whose instruction set, is not the one
 this zisp writes signals an error before anything is made. The minor
 version changes when a section kind is added that an older loader can
 pass over by its length; an object tag cannot be skipped, so adding one
-changes the major version. This zisp writes version 3.0.
+changes the major version. This zisp writes version 4.0.
 
 ```zig
 pub const MAGIC = "ZISPIMG\x00";
-pub const MAJOR: u16 = 3;
+pub const MAJOR: u16 = 4;
 pub const MINOR: u16 = 0;
 ```
 
