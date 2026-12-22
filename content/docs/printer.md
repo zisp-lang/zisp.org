@@ -266,6 +266,20 @@ reader takes.
 
     (char-name (code-char 1))   ; => "U+0001"
 
+`char-name` gives every other character its Unicode name, with spaces
+written as underscores. `name-char` and the reader take the name in any
+case. The CLHS names come first, so `Space` names U+0020, and U+1F5CF,
+which Unicode names PAGE, goes by `U+1F5CF` because `Page` names the
+form feed character.
+
+```lisp
+(char-name (code-char 955))                 ; => "GREEK_SMALL_LETTER_LAMDA"
+(name-char "greek_small_letter_lamda")      ; => #\λ
+(char-code #\GREEK_SMALL_LETTER_LAMDA)      ; => 955
+(char-name (code-char #x4E00))              ; => "CJK_UNIFIED_IDEOGRAPH-4E00"
+(char-name (code-char #xAC00))              ; => "HANGUL_SYLLABLE_GA"
+```
+
 ```lisp
 (mapcar #'prin1-to-string
         (list #\a #\Space #\Newline #\Rubout (code-char 1)))
