@@ -140,19 +140,53 @@ calls. It does not stop inside macro expanders or inside the functions
 zisp defines in Lisp, such as `write-to-string`, but it does stop in a
 function of yours they call, such as the one given to `mapcar`.
 
+## Inspecting
+
+`inspect` prints what an object is and its parts, numbered, then reads
+commands at the `Inspect>` prompt:
+
+| Command | What it does |
+|---|---|
+| a part's number | inspects that part |
+| `:up` | goes back to the object inspected before |
+| `:quit` | returns from `inspect` |
+
+The end of the input also returns. `inspect` returns no values.
+
+Lists and vectors show their elements, a cons that does not end a proper
+list shows its CAR and CDR, structures and CLOS instances show their
+slots, hash tables show each key with its value, and symbols show their
+name, package, value, function and property list. Any other object shows
+only its type.
+
+```text
+* (defstruct point x y)
+POINT
+* (inspect (make-point :x 1 :y (list 2 3)))
+#S(POINT :X 1 :Y (2 3)) is a structure of type POINT.
+  0: X = 1
+  1: Y = (2 3)
+Inspect> 1
+(2 3) is a list of 2 elements.
+  0: 2
+  1: 3
+Inspect> :up
+#S(POINT :X 1 :Y (2 3)) is a structure of type POINT.
+  0: X = 1
+  1: Y = (2 3)
+Inspect> :quit
+```
+
 ## Other tools
 
-`inspect` describes its
-object. `dribble` keeps no transcript. `function-lambda-expression`
-returns NIL for the lambda expression and the name, and T for whether the
-function may be a closure.
+`dribble` keeps no transcript. `function-lambda-expression` returns NIL
+for the lambda expression and the name, and T for whether the function
+may be a closure.
 
 ```lisp
 (dribble)                                            ; => NIL
 (multiple-value-list (function-lambda-expression #'sq))
 ; => (NIL T NIL)
-(inspect (list 1 2))                                 ; => no values
-;; prints: (1 2) is of type CONS.
 ```
 
 ## Modules
