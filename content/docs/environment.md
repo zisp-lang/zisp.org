@@ -65,7 +65,7 @@ $ HOME=/home/gd zisp -q --batch --eval '(user-homedir-pathname)'
 #P"/home/gd/"
 ```
 
-## Tracing and inspecting
+## Tracing
 
 `trace` wraps each named global function so that each call and its values
 are written to `*trace-output*`, and `untrace` puts the function back.
@@ -89,13 +89,65 @@ That output comes from this session:
 (sq 4)           ; => 16
 ```
 
-`step` evaluates its form without stepping. `inspect` describes its
+## Stepping
+
+`step` evaluates its form one call at a time. Before each call it prints
+the call form, indented two spaces for each call it is inside, and reads
+a command at the `Step>` prompt:
+
+| Command | What it does |
+|---|---|
+| `:step` | goes into the call and stops before the next call |
+| `:next` | runs the call and stops at the next call after it |
+| `:out` | finishes the function the call is in, then stops at the next call |
+| `:continue` | runs the rest of the form without stopping |
+
+When a call it stopped at returns, `step` prints `=>` and the call's
+values. `step` returns the values of its form. Any other input prints the
+list of commands, and the end of the input runs the rest of the form.
+
+With `sq` defined as `(defun sq (x) (* x x))`, a session that uses
+`:step` and `:out`, then `:next`, then `:continue`:
+
+```
+* (step (+ (sq 2) 1))
+(+ (SQ 2) 1)
+Step> :step
+  (SQ 2)
+Step> :step
+    (* X X)
+Step> :out
+  => 4
+=> 5
+5
+* (step (+ (sq 2) 1))
+(+ (SQ 2) 1)
+Step> :step
+  (SQ 2)
+Step> :next
+  => 4
+=> 5
+5
+* (step (+ (sq 2) 1))
+(+ (SQ 2) 1)
+Step> :continue
+5
+```
+
+`step` stops only in code the interpreter runs. A compiled function runs
+as one call, though `step` still stops in an interpreted function it
+calls. It does not stop inside macro expanders or inside the functions
+zisp defines in Lisp, such as `write-to-string`, but it does stop in a
+function of yours they call, such as the one given to `mapcar`.
+
+## Other tools
+
+`inspect` describes its
 object. `dribble` keeps no transcript. `function-lambda-expression`
 returns NIL for the lambda expression and the name, and T for whether the
 function may be a closure.
 
 ```lisp
-(step (+ 1 2))                                       ; => 3
 (dribble)                                            ; => NIL
 (multiple-value-list (function-lambda-expression #'sq))
 ; => (NIL T NIL)

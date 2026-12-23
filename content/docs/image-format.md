@@ -127,12 +127,12 @@ an offset that is a multiple of 8.
 | 24 | 8 | length of the whole file in bytes |
 
 The header of `inventory.zimg`: little-endian, version 4.0, six
-sections, and a length of `0x18f8b8` bytes:
+sections, and a length of `0x190840` bytes:
 
 ```sh
 $ xxd inventory.zimg | head -2
 00000000: 5a49 5350 494d 4700 0100 0000 0400 0000  ZISPIMG.........
-00000010: 9716 516b 0600 0000 b8f8 1800 0000 0000  ..Qk............
+00000010: 9716 516b 0600 0000 4008 1900 0000 0000  ..Qk....@.......
 ```
 
 ### Sections
@@ -165,15 +165,15 @@ to a multiple of 8. An image holds, in this order:
    logical pathname hosts as an object index.
 
 The first section follows the header at offset 32. Its kind is 1 and its
-payload is `0x2c80` bytes. The payload starts with the native count,
-`0x23e`, then the first native: its place `0x1b9`, a name length of 12,
-and `%GF-DISPATCH`:
+payload is `0x2d3a` bytes. The payload starts with the native count,
+`0x246`, then the first native: its place `0x2f`, a name length of 6,
+and `APPEND`:
 
 ```sh
 $ xxd -s 32 -l 48 inventory.zimg
-00000020: 0100 0000 0000 0000 802c 0000 0000 0000  .........,......
-00000030: 3e02 0000 b901 0000 0c00 0000 2547 462d  >...........%GF-
-00000040: 4449 5350 4154 4348 c201 0000 0f00 0000  DISPATCH........
+00000020: 0100 0000 0000 0000 3a2d 0000 0000 0000  ........:-......
+00000030: 4602 0000 2f00 0000 0600 0000 4150 5045  F.../.......APPE
+00000040: 4e44 8a00 0000 1000 0000 2550 4143 4b41  ND........%PACKA
 ```
 
 The kinds are declared in `src/builtins/image.zig`:
@@ -212,7 +212,7 @@ value carries.
 | 11 | array | element type, rank, dimensions, flags (fill pointer, adjustable), fill pointer, then either the array it is displaced to and the offset, or its elements |
 | 12 | hash table | test, requested size, rehash size, rehash threshold, entry count, then each key and value |
 | 13 | native function | index into the natives section, flags |
-| 14 | interpreted function | name, parameters, body, captured variable frame, captured function frame, flags (macro) |
+| 14 | interpreted function | name, parameters, body, captured variable frame, captured function frame, flags (macro, skipped by `step`) |
 | 15 | compiled function | code number, flags, closed-over values |
 | 16 | funcallable instance | class, slots, wrapper, function |
 | 17 | frame | parent frame or `0xFFFFFFFF`, binding count, each binding's symbol and value |
