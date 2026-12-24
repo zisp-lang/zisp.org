@@ -127,12 +127,12 @@ an offset that is a multiple of 8.
 | 24 | 8 | length of the whole file in bytes |
 
 The header of `inventory.zimg`: little-endian, version 4.0, six
-sections, and a length of `0x1943b0` bytes:
+sections, and a length of `0x196a58` bytes:
 
 ```sh
 $ xxd inventory.zimg | head -2
 00000000: 5a49 5350 494d 4700 0100 0000 0400 0000  ZISPIMG.........
-00000010: 9716 516b 0600 0000 b043 1900 0000 0000  ..Qk.....C......
+00000010: 9716 516b 0600 0000 586a 1900 0000 0000  ..Qk....Xj......
 ```
 
 ### Sections

@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 35 symbols:
+The package exports 41 symbols:
 
 ```lisp
 (let ((names '()))
@@ -27,7 +27,8 @@ The package exports 35 symbols:
 *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME
 CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR
 FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER
-POSIX-GETENV QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE
+POSIX-GETENV PROCESS PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-OUTPUT PROCESS-P
+QUASIQUOTE QUIT RUN-PROGRAM SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE
 UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE
 WEAK-POINTERP
 ```
@@ -542,6 +543,61 @@ $ ZISP_STOCK_FILE=/var/stock.txt zisp -q --batch --eval '(ext:posix-getenv "ZISP
 "/var/stock.txt"
 NIL
 TYPE-ERROR
+```
+
+### `ext:run-program` *program* *arguments* &key *search* *output* *error* *directory*
+
+Runs *program* with *arguments*, a list of strings, waits for it to
+exit, and returns a `process`. *program* is a string or a pathname. With
+*search* true, a name with no slash is looked up in `PATH`. Without it,
+such a name is a file in the directory the program runs in. *directory*
+is that directory, and it defaults to the one zisp runs in.
+
+*output* and *error* say where the program's standard output and
+standard error go:
+
+* `NIL`, the default, discards them.
+* `T` writes them to `*standard-output*`.
+* A stream receives them.
+* `:stream` keeps them, read back from a string input stream.
+
+Any other value is a `type-error`, signalled before the program runs. A
+program that cannot be started is an `error`. A program ended by a
+signal exits with 128 plus the signal number, as a shell reports it. A
+freestanding build or a build for WASI cannot start a process, so there
+a call signals `undefined-function`.
+
+### `ext:process-exit-code` *process*
+
+### `ext:process-output` *process*
+
+### `ext:process-error` *process*
+
+### `ext:process-p` *object*
+
+A `process` holds the program's exit code, and its output and error
+output as streams when `run-program` was given `:stream` for them, or
+`NIL` otherwise. `process-p` is true of a `process`.
+
+```lisp
+(let ((process (ext:run-program "/bin/echo" '("hi") :output :stream)))
+  (list (ext:process-exit-code process) (read-line (ext:process-output process))))
+; => (0 "hi")
+(ext:process-exit-code (ext:run-program "/bin/sh" '("-c" "exit 3")))
+; => 3
+(with-output-to-string (out)
+  (ext:run-program "sh" '("-c" "echo stocked; echo short >&2") :search t :output out :error out))
+; => "stocked
+;     short
+;     "
+(with-output-to-string (out)
+  (ext:run-program "/bin/pwd" nil :directory "/usr/" :output out))
+; => "/usr
+;     "
+(handler-case (ext:run-program "inventory-report" nil) (error (e) (princ-to-string e)))
+; => "The program inventory-report did not start: FileNotFound"
+(handler-case (ext:run-program "/bin/echo" nil :output "out.txt") (type-error (e) (type-of e)))
+; => TYPE-ERROR
 ```
 
 ### `ext:quit` &optional (*code* 0)
