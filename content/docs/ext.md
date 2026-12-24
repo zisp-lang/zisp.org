@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 41 symbols:
+The package exports 42 symbols:
 
 ```lisp
 (let ((names '()))
@@ -22,15 +22,15 @@ The package exports 41 symbols:
 ```
 
 ```
-%RANDOM-STATE-FROM-WORDS %WALK-HEAP *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE*
-*GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE*
-*TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME
-CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR
-FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER
-POSIX-GETENV PROCESS PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-OUTPUT PROCESS-P
-QUASIQUOTE QUIT RUN-PROGRAM SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE
-UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE
-WEAK-POINTERP
+%RANDOM-STATE-FROM-WORDS %WALK-HEAP *COMMAND-LINE-ARGUMENTS*
+*DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES*
+*GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION
+CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT
+FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT
+MAKE-WEAK-POINTER POSIX-GETENV PROCESS PROCESS-ERROR PROCESS-EXIT-CODE
+PROCESS-OUTPUT PROCESS-P QUASIQUOTE QUIT RUN-PROGRAM SAVE-IMAGE
+UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING
+WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
 ```
 
 ```lisp
@@ -527,6 +527,21 @@ pathname. A build without file system code leaves it undefined.
 ; => FILE-ERROR
 (delete-file "reports/summary.txt")
 (ext:delete-directory #p"reports/")                 ; => T
+```
+
+### `ext:*command-line-arguments*`
+
+The arguments after the script's name on zisp's command line, as a list
+of strings, or `NIL` when zisp runs no script. The example is a shell
+session, since the arguments are set when zisp starts:
+
+```sh
+$ cat count-shelves.lisp
+(format t "~S~%" ext:*command-line-arguments*)
+$ zisp count-shelves.lisp aisle-3 aisle-7
+("aisle-3" "aisle-7")
+$ zisp -q --batch --eval 'ext:*command-line-arguments*'
+NIL
 ```
 
 ### `ext:posix-getenv` *name*

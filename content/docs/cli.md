@@ -134,7 +134,9 @@ zisp script.lisp arg1 arg2
 ```
 
 A script finds the arguments after its file name in
-`*command-line-arguments*`, as a list of strings:
+`*command-line-arguments*`, as a list of strings. The variable is
+`ext:*command-line-arguments*`, and it is `NIL` when zisp runs no
+script:
 
 ```sh
 $ cat args.lisp
