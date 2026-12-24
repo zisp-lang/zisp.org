@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 42 symbols:
+The package exports 49 symbols:
 
 ```lisp
 (let ((names '()))
@@ -27,10 +27,11 @@ The package exports 42 symbols:
 *GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION
 CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT
 FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT
-MAKE-WEAK-POINTER POSIX-GETENV PROCESS PROCESS-ERROR PROCESS-EXIT-CODE
-PROCESS-OUTPUT PROCESS-P QUASIQUOTE QUIT RUN-PROGRAM SAVE-IMAGE
-UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING
-WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
+MAKE-WEAK-POINTER POSIX-GETENV PROCESS PROCESS-ALIVE-P PROCESS-CLOSE
+PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT PROCESS-KILL PROCESS-OUTPUT
+PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT QUASIQUOTE QUIT RUN-PROGRAM
+SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE
+UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
 ```
 
 ```lisp
@@ -560,39 +561,45 @@ NIL
 TYPE-ERROR
 ```
 
-### `ext:run-program` *program* *arguments* &key *search* *output* *error* *directory*
+### `ext:run-program` *program* *arguments* &key *search* *input* *output* *error* *directory* (*wait* `t`)
 
-Runs *program* with *arguments*, a list of strings, waits for it to
-exit, and returns a `process`. *program* is a string or a pathname. With
-*search* true, a name with no slash is looked up in `PATH`. Without it,
-such a name is a file in the directory the program runs in. *directory*
-is that directory, and it defaults to the one zisp runs in.
+Runs *program* with *arguments*, a list of strings, and returns a
+`process`. With *wait* true, the default, it waits for the program to
+exit first. *program* is a string or a pathname. With *search* true, a
+name with no slash is looked up in `PATH`. Without it, such a name is a
+file in the directory the program runs in. *directory* is that
+directory, and it defaults to the one zisp runs in.
+
+*input* says what the program reads on its standard input:
+
+* `NIL`, the default, gives it nothing to read.
+* A stream is read to its end, and what it holds is sent to the
+  program. `T` stands for `*standard-input*`.
+* A string or a pathname names a file the program reads.
+* `:stream`, with *wait* false, makes a stream in `process-input` that
+  writes to the program. Closing that stream ends the program's input.
 
 *output* and *error* say where the program's standard output and
 standard error go:
 
 * `NIL`, the default, discards them.
 * `T` writes them to `*standard-output*`.
-* A stream receives them.
-* `:stream` keeps them, read back from a string input stream.
+* A stream receives them. With *wait* false, it receives them when
+  `process-wait` runs.
+* A string or a pathname names a file they are added to the end of. The
+  file is made when it is missing.
+* `:stream` keeps them in `process-output` and `process-error`. With
+  *wait* true they are read back from a string input stream. With *wait*
+  false the stream reads from the program's pipe as the program writes,
+  so a read waits until the program has written something or exited.
+* `:output`, for *error* only, sends standard error where standard
+  output goes.
 
-Any other value is a `type-error`, signalled before the program runs. A
-program that cannot be started is an `error`. A program ended by a
-signal exits with 128 plus the signal number, as a shell reports it. A
-freestanding build or a build for WASI cannot start a process, so there
-a call signals `undefined-function`.
-
-### `ext:process-exit-code` *process*
-
-### `ext:process-output` *process*
-
-### `ext:process-error` *process*
-
-### `ext:process-p` *object*
-
-A `process` holds the program's exit code, and its output and error
-output as streams when `run-program` was given `:stream` for them, or
-`NIL` otherwise. `process-p` is true of a `process`.
+Any other value is a `type-error`, signalled before the program runs.
+*input* `:stream` with *wait* true is an `error`, and so is a program
+that cannot be started. Writing to a program that has closed its input
+is a `stream-error`. A freestanding build or a build for WASI cannot
+start a process, so there a call signals `undefined-function`.
 
 ```lisp
 (let ((process (ext:run-program "/bin/echo" '("hi") :output :stream)))
@@ -601,9 +608,14 @@ output as streams when `run-program` was given `:stream` for them, or
 (ext:process-exit-code (ext:run-program "/bin/sh" '("-c" "exit 3")))
 ; => 3
 (with-output-to-string (out)
-  (ext:run-program "sh" '("-c" "echo stocked; echo short >&2") :search t :output out :error out))
+  (ext:run-program "sh" '("-c" "echo stocked; echo short >&2") :search t :output out :error :output))
 ; => "stocked
 ;     short
+;     "
+(with-output-to-string (out)
+  (ext:run-program "sort" nil :search t :input (make-string-input-stream (format nil "pears~%apples~%")) :output out))
+; => "apples
+;     pears
 ;     "
 (with-output-to-string (out)
   (ext:run-program "/bin/pwd" nil :directory "/usr/" :output out))
@@ -611,8 +623,73 @@ output as streams when `run-program` was given `:stream` for them, or
 ;     "
 (handler-case (ext:run-program "inventory-report" nil) (error (e) (princ-to-string e)))
 ; => "The program inventory-report did not start: FileNotFound"
-(handler-case (ext:run-program "/bin/echo" nil :output "out.txt") (type-error (e) (type-of e)))
+(handler-case (ext:run-program "/bin/echo" nil :output :file) (type-error (e) (type-of e)))
 ; => TYPE-ERROR
+```
+
+### `ext:process-p` *object*
+
+### `ext:process-pid` *process*
+
+### `ext:process-input` *process*
+
+### `ext:process-output` *process*
+
+### `ext:process-error` *process*
+
+A `process` holds the program's process id, and the streams
+`run-program` made for `:stream`: its input, output and error output,
+or `NIL` for each that was not asked for. `process-p` is true of a
+`process`.
+
+### `ext:process-status` *process*
+
+### `ext:process-alive-p` *process*
+
+### `ext:process-exit-code` *process*
+
+`process-status` returns `:running` while the program runs. Once it has
+ended, it returns `:exited` and the exit code, or `:signaled` and the
+number of the signal that ended it. `process-alive-p` is true while the
+program runs. `process-exit-code` is `NIL` while the program runs, and
+then its exit code, or 128 plus the signal number when a signal ended
+it, as a shell reports it.
+
+### `ext:process-wait` *process*
+
+Waits for the program to exit and returns its exit code. What is left of
+the input `run-program` was given as a stream is sent first, and output
+and error output bound for a stream are delivered to it. Waiting for a
+program that has already ended returns its exit code again.
+
+### `ext:process-kill` *process* &optional (*signal* 15)
+
+Sends the program the signal numbered *signal*, 15 (`SIGTERM`) unless
+another is given. It returns `T`, or `NIL` when the program has already
+ended.
+
+### `ext:process-close` *process*
+
+Closes the streams of *process*. Closing its input stream sends what the
+stream still holds.
+
+```lisp
+(let ((process (ext:run-program "/bin/cat" nil :input :stream :output :stream :wait nil)))
+  (write-line "restock aisle 4" (ext:process-input process))
+  (finish-output (ext:process-input process))
+  (prog1 (list (ext:process-status process)
+               (read-line (ext:process-output process))
+               (progn (close (ext:process-input process))
+                      (ext:process-wait process))
+               (multiple-value-list (ext:process-status process)))
+    (ext:process-close process)))
+; => (:RUNNING "restock aisle 4" 0 (:EXITED 0))
+(let ((process (ext:run-program "/bin/sleep" '("60") :wait nil)))
+  (list (ext:process-alive-p process)
+        (ext:process-kill process)
+        (ext:process-wait process)
+        (multiple-value-list (ext:process-status process))))
+; => (T T 143 (:SIGNALED 15))
 ```
 
 ### `ext:quit` &optional (*code* 0)
