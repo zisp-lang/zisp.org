@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 33 symbols:
+The package exports 35 symbols:
 
 ```lisp
 (let ((names '()))
@@ -26,9 +26,10 @@ The package exports 33 symbols:
 *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES* *GC-TRIGGER* *GC-VERBOSE*
 *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME
 CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR
-FINALIZE FIND-CONDITION-CLASS GC MAKE-WEAK-POINTER QUASIQUOTE QUIT SAVE-IMAGE
-UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING
-WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
+FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER
+POSIX-GETENV QUASIQUOTE QUIT SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE
+UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE
+WEAK-POINTERP
 ```
 
 ```lisp
@@ -525,6 +526,22 @@ pathname. A build without file system code leaves it undefined.
 ; => FILE-ERROR
 (delete-file "reports/summary.txt")
 (ext:delete-directory #p"reports/")                 ; => T
+```
+
+### `ext:posix-getenv` *name*
+
+Returns the value of the environment variable *name* as a string, or
+`NIL` when it is unset. *name* must be a string. A freestanding build or
+a build for WASI leaves out the code that reads the environment, so
+there a call signals `undefined-function`. The example is a shell
+session, since the variable is set when zisp starts:
+
+```sh
+$ unset ZISP_UNSET_VARIABLE
+$ ZISP_STOCK_FILE=/var/stock.txt zisp -q --batch --eval '(ext:posix-getenv "ZISP_STOCK_FILE")' --eval '(ext:posix-getenv "ZISP_UNSET_VARIABLE")' --eval '(handler-case (ext:posix-getenv (quote stock)) (type-error (e) (type-of e)))'
+"/var/stock.txt"
+NIL
+TYPE-ERROR
 ```
 
 ### `ext:quit` &optional (*code* 0)
