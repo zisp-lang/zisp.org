@@ -127,12 +127,12 @@ an offset that is a multiple of 8.
 | 24 | 8 | length of the whole file in bytes |
 
 The header of `inventory.zimg`: little-endian, version 4.0, six
-sections, and a length of `0x19c1d8` bytes:
+sections, and a length of `0x19c9e0` bytes:
 
 ```sh
 $ xxd inventory.zimg | head -2
 00000000: 5a49 5350 494d 4700 0100 0000 0400 0000  ZISPIMG.........
-00000010: 9716 516b 0600 0000 d8c1 1900 0000 0000  ..Qk............
+00000010: 9716 516b 0600 0000 e0c9 1900 0000 0000  ..Qk............
 ```
 
 ### Sections
@@ -165,14 +165,14 @@ to a multiple of 8. An image holds, in this order:
    logical pathname hosts as an object index.
 
 The first section follows the header at offset 32. Its kind is 1 and its
-payload is `0x2dbe` bytes. The payload starts with the native count,
-`0x24c`, then the first native: its place `0x2f`, a name length of 6,
+payload is `0x2dd5` bytes. The payload starts with the native count,
+`0x24d`, then the first native: its place `0x2f`, a name length of 6,
 and `APPEND`:
 
 ```sh
 $ xxd -s 32 -l 48 inventory.zimg
-00000020: 0100 0000 0000 0000 be2d 0000 0000 0000  .........-......
-00000030: 4c02 0000 2f00 0000 0600 0000 4150 5045  L.../.......APPE
+00000020: 0100 0000 0000 0000 d52d 0000 0000 0000  .........-......
+00000030: 4d02 0000 2f00 0000 0600 0000 4150 5045  M.../.......APPE
 00000040: 4e44 8a00 0000 1000 0000 2550 4143 4b41  ND........%PACKA
 ```
 

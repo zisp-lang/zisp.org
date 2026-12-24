@@ -192,8 +192,10 @@ may be a closure.
 ## Modules
 
 `provide` adds a module name to `*modules*`. `require` loads the
-pathnames it is given unless the module is already there, and signals an
-error when the module is not there and no pathnames are given.
+pathnames it is given unless the module is already there. Given no
+pathnames, it calls the functions in `ext:*module-provider-functions*`
+in turn until one loads the module, and signals an error when none
+does.
 
 `req.lisp` provides the module it is loaded for:
 
@@ -210,6 +212,64 @@ error when the module is not there and no pathnames are given.
 (handler-case (require "no-such-module")
   (error (condition) (type-of condition)))   ; => SIMPLE-ERROR
 ```
+
+### ASDF
+
+ASDF 3.3.7 is built into zisp, and `(require "asdf")` loads it. Once it
+is loaded, `require` also loads an ASDF system of the module's name.
+
+The `inventory` system is three files in a directory `inventory/`, and
+`totals.lisp` needs the other two loaded first. `inventory.asd`:
+
+```lisp
+(defsystem "inventory"
+  :components ((:file "totals" :depends-on ("units" "prices"))
+               (:file "units")
+               (:file "prices")))
+```
+
+`units.lisp`:
+
+```lisp
+(defvar *inventory-load-order* '())
+(push "units" *inventory-load-order*)
+
+(defparameter *units* '((:bolts . 120) (:nuts . 340)))
+```
+
+`prices.lisp`:
+
+```lisp
+(defvar *inventory-load-order* '())
+(push "prices" *inventory-load-order*)
+
+(defparameter *prices* '((:bolts . 3) (:nuts . 1)))
+```
+
+`totals.lisp`:
+
+```lisp
+(push "totals" *inventory-load-order*)
+
+(defun inventory-value ()
+  (loop for (item . count) in *units*
+        sum (* count (cdr (assoc item *prices*)))))
+```
+
+```lisp
+(require "asdf")
+(asdf:asdf-version)                         ; => "3.3.7"
+(push #p"inventory/" asdf:*central-registry*)
+(asdf:load-system "inventory")              ; => T
+(reverse *inventory-load-order*)            ; => ("units" "prices" "totals")
+(inventory-value)                           ; => 700
+```
+
+ASDF compiles each file to a fasl the first time and loads the fasl
+after that. The fasls go under `common-lisp/zisp-0.0.1-macosx-arm64/` in
+`$XDG_CACHE_HOME`, or in `~/.cache` when that is unset, with the
+directory name naming the zisp version, the operating system and the
+machine.
 
 ## Asking the user
 

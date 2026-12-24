@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 49 symbols:
+The package exports 50 symbols:
 
 ```lisp
 (let ((names '()))
@@ -24,14 +24,14 @@ The package exports 49 symbols:
 ```
 %RANDOM-STATE-FROM-WORDS %WALK-HEAP *COMMAND-LINE-ARGUMENTS*
 *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES*
-*GC-TRIGGER* *GC-VERBOSE* *TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION
-CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT
-FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT
-MAKE-WEAK-POINTER POSIX-GETENV PROCESS PROCESS-ALIVE-P PROCESS-CLOSE
-PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT PROCESS-KILL PROCESS-OUTPUT
-PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT QUASIQUOTE QUIT RUN-PROGRAM
-SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE
-UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
+*GC-TRIGGER* *GC-VERBOSE* *MODULE-PROVIDER-FUNCTIONS* *TCO-FRAME-COUNTER*
+BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR
+DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS
+GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER POSIX-GETENV PROCESS PROCESS-ALIVE-P
+PROCESS-CLOSE PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT PROCESS-KILL
+PROCESS-OUTPUT PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT QUASIQUOTE
+QUIT RUN-PROGRAM SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE
+UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
 ```
 
 ```lisp
@@ -690,6 +690,24 @@ stream still holds.
         (ext:process-wait process)
         (multiple-value-list (ext:process-status process))))
 ; => (T T 143 (:SIGNALED 15))
+```
+
+### `ext:*module-provider-functions*`
+
+The functions `require` calls in turn with a module name it is given no
+pathnames for, until one returns true, having loaded the module. It
+starts with the function that loads the libraries built into zisp, of
+which there is one, ASDF. Loading ASDF adds a function that loads an
+ASDF system of the module's name. [Modules](/docs/environment#modules)
+has examples.
+
+```lisp
+(let ((*modules* *modules*)
+      (ext:*module-provider-functions*
+        (list (lambda (name) (provide name) t))))
+  (require "reorder-report")
+  *modules*)
+; => ("reorder-report")
 ```
 
 ### `ext:quit` &optional (*code* 0)
