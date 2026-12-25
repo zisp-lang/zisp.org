@@ -271,16 +271,27 @@ nothing was removed:
 ```
 
 The destructive variants are allowed to reuse the argument, and the
-caller uses the return value. In zisp, `delete`, `delete-if`,
-`nreverse`, `sort` and `stable-sort` build a new list when given a list
-and leave the original list as it was. Given a vector or string, they
-store the result into the argument and return it.
+caller uses the return value. In zisp, `delete`, `delete-if` and
+`delete-if-not` take the deleted conses out of a list they are given and
+return it from its first kept cons, so the original list's first cons
+holds what is left after it. Given a vector or string, they return a new
+one and leave the argument as it was. `nreverse`, `sort` and
+`stable-sort` build a new list when given a list and leave the original
+list as it was. Given a vector or string, they store the result into the
+argument and return it.
 
 ```lisp
 (let* ((orig (list 1 2 3 2))
        (new (delete 2 orig)))
   (list new orig))
-; => ((1 3) (1 2 3 2))
+; => ((1 3) (1 3))
+(let* ((orig (list 2 1 2 3))
+       (new (delete 2 orig)))
+  (list new orig))
+; => ((1 3) (2 1 3))
+(let ((v (vector 1 2 3)))
+  (list (delete 1 v) v))
+; => (#(2 3) #(1 2 3))
 (let ((l (list 1 2 3)))
   (list (nreverse l) l))
 ; => ((3 2 1) (1 2 3))

@@ -280,7 +280,8 @@ Copies with zisp support are in the zisp repository, in
 `vendor/quicklisp-bootstrap/` and `vendor/quicklisp-client/`. zisp's
 tests install Quicklisp from them, from a server on the test machine,
 and load alexandria with `(ql:quickload "alexandria")`. They connect
-with [`ext:open-tcp-stream`](/docs/ext#ext-open-tcp-stream-host-port).
+with [`ext:open-tcp-stream`](/docs/ext#ext-open-tcp-stream-host-port). They also run alexandria's own test suite, from the copy in
+`vendor/alexandria/`, and every test passes, interpreted and compiled.
 
 ## Asking the user
 
