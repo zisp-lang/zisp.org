@@ -1315,6 +1315,16 @@ function's machine code into it, and makes it executable:
 
 On other targets `load` returns `error.Unsupported`.
 
+`src/compiler/aarch64.zig` and `src/compiler/x86_64.zig` encode the
+instructions native code is made of. An aarch64 encoder returns one
+instruction word. The x86_64 encoders append to a `Code` buffer and pick
+the shortest form for an immediate or a displacement, as an assembler
+does. A branch offset is in bytes from the start of the branch on both.
+`tests/codegen/aarch64.s` and `tests/codegen/x86_64.s` list one of each
+encoded form. The build assembles them with `zig cc`, and a test
+compares the encoders' bytes with the assembler's, instruction by
+instruction.
+
 ## Example: `sum-below`
 
 `tests/disassemble-golden/sum-below.lisp`:
