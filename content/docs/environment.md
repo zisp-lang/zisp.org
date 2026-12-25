@@ -271,6 +271,17 @@ after that. The fasls go under `common-lisp/zisp-0.0.1-macosx-arm64/` in
 directory name naming the zisp version, the operating system and the
 machine.
 
+### Quicklisp
+
+Quicklisp's installer, `quicklisp.lisp`, and the client it downloads
+choose the code they run on each Lisp by the Lisp's name in
+`*features*`, and the copies beta.quicklisp.org serves do not name zisp.
+Copies with zisp support are in the zisp repository, in
+`vendor/quicklisp-bootstrap/` and `vendor/quicklisp-client/`. zisp's
+tests install Quicklisp from them, from a server on the test machine,
+and load alexandria with `(ql:quickload "alexandria")`. They connect
+with [`ext:open-tcp-stream`](/docs/ext#ext-open-tcp-stream-host-port).
+
 ## Asking the user
 
 `y-or-n-p` and `yes-or-no-p` write their question to `*query-io*` and

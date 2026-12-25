@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 50 symbols:
+The package exports 51 symbols:
 
 ```lisp
 (let ((names '()))
@@ -27,11 +27,12 @@ The package exports 50 symbols:
 *GC-TRIGGER* *GC-VERBOSE* *MODULE-PROVIDER-FUNCTIONS* *TCO-FRAME-COUNTER*
 BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR
 DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS
-GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER POSIX-GETENV PROCESS PROCESS-ALIVE-P
-PROCESS-CLOSE PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT PROCESS-KILL
-PROCESS-OUTPUT PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT QUASIQUOTE
-QUIT RUN-PROGRAM SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE
-UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
+GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER OPEN-TCP-STREAM POSIX-GETENV PROCESS
+PROCESS-ALIVE-P PROCESS-CLOSE PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT
+PROCESS-KILL PROCESS-OUTPUT PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT
+QUASIQUOTE QUIT RUN-PROGRAM SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE
+UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE
+WEAK-POINTERP
 ```
 
 ```lisp
@@ -690,6 +691,33 @@ stream still holds.
         (ext:process-wait process)
         (multiple-value-list (ext:process-status process))))
 ; => (T T 143 (:SIGNALED 15))
+```
+
+### `ext:open-tcp-stream` *host* *port*
+
+Opens a TCP connection to *port* on *host*, a host name or an address,
+and returns a stream of octets for reading and writing over it. Its
+element type is `(unsigned-byte 8)`. What is written goes out when
+`finish-output` or `force-output` runs, or when the stream is closed.
+Reading waits for the other end to send something, and at the end of
+what the other end sends, `read-byte` gives its end-of-file value.
+Closing the stream closes the connection. A host name that does not
+resolve, or a port nothing accepts connections on, signals an error.
+
+```lisp
+(let ((stream (ext:open-tcp-stream "example.com" 80)))
+  (write-sequence (map 'vector #'char-code
+                       (format nil "HEAD / HTTP/1.0~C~CHost: example.com~C~C~C~C"
+                               #\Return #\Newline #\Return #\Newline #\Return #\Newline))
+                  stream)
+  (finish-output stream)
+  (prog1 (list (stream-element-type stream)
+               (map 'string #'code-char (loop repeat 15 collect (read-byte stream))))
+    (close stream)))
+; => ((UNSIGNED-BYTE 8) "HTTP/1.1 200 OK")
+(handler-case (ext:open-tcp-stream "127.0.0.1" 9)
+  (error (e) (princ-to-string e)))
+; => "The connection to 127.0.0.1 on port 9 failed: the connection was refused or could not be made."
 ```
 
 ### `ext:*module-provider-functions*`

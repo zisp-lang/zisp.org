@@ -52,13 +52,13 @@ copying or fixing anything up.
 | 20 | 4 | section count |
 | 24 | 8 | length of the whole file in bytes |
 
-The header of `temps.zfasl`: little-endian, version 1.0, five sections,
-752 bytes:
+The header of `temps.zfasl`: little-endian, version 1.1, six sections,
+792 bytes:
 
 ```sh
 $ xxd temps.zfasl | head -2
-00000000: 5a49 5350 4641 534c 0100 0000 0100 0000  ZISPFASL........
-00000010: 9716 516b 0500 0000 f002 0000 0000 0000  ..Qk............
+00000000: 5a49 5350 4641 534c 0100 0000 0100 0100  ZISPFASL........
+00000010: 9716 516b 0600 0000 1803 0000 0000 0000  ..Qk............
 ```
 
 The instruction set word is computed at compile time in
@@ -87,8 +87,8 @@ zero bytes to a multiple of 8:
 | 4 | 4 | zero |
 | 8 | 8 | payload length in bytes, before padding |
 
-A file holds its code sections first, then one objects section, then one
-top-level section.
+A file holds its code sections first, then one objects section, one
+top-level section and one groups section.
 
 **Code** (kind 1) is one compiled function body, numbered by its place
 among the file's code sections, from 0:
@@ -163,7 +163,7 @@ structure and cycles are written.
 The tags are declared in `src/compiler/fasl.zig`:
 
 ```zig
-const SectionKind = enum(u32) { code = 1, objects = 2, top_level = 3, _ };
+const SectionKind = enum(u32) { code = 1, objects = 2, top_level = 3, groups = 4, _ };
 
 const Tag = enum(u8) {
     fixnum = 1,
@@ -188,20 +188,21 @@ const Tag = enum(u8) {
 
 The objects section of `temps.zfasl` starts at `0x158`. It holds 20
 objects (`0x14`). The first is tag 12, a compiled function of code
-number 2, and the second is tag 8, a string of 16 code points that
+number 1, and the second is tag 8, a string of 16 code points that
 spells `COMMON-LISP-USER`:
 
 ```sh
 $ xxd -s 0x158 -l 0x40 temps.zfasl
 00000158: 0200 0000 0000 0000 6401 0000 0000 0000  ........d.......
-00000168: 1400 0000 0c02 0000 0008 1000 0000 4300  ..............C.
+00000168: 1400 0000 0c01 0000 0008 1000 0000 4300  ..............C.
 00000178: 0000 4f00 0000 4d00 0000 4d00 0000 4f00  ..O...M...M...O.
 00000188: 0000 4e00 0000 2d00 0000 4c00 0000 4900  ..N...-...L...I.
 ```
 
 A symbol with a home package is interned in the package of that name
-when the file is loaded, and `load` signals `package-error` when there
-is none. Symbols with no home package that are the same object when the
+just before the first top-level form that refers to it runs, so a form
+can name a package an earlier form of the file makes. `load` signals
+`package-error` naming the package when there is none. Symbols with no home package that are the same object when the
 file is compiled are one symbol when it is loaded. A compiled function
 object is one closing over nothing: what `make_closure` copies a new
 function from.
@@ -211,13 +212,31 @@ calls each of those functions in order, with no arguments. Each is one
 top-level form of the source file, compiled as the body of a function
 of no arguments.
 
-The top-level section of `temps.zfasl` names code 0 and code 1, one for
-each of the file's two forms:
+The top-level section of `temps.zfasl` names code 0 and code 2, one for
+each of the file's two forms. Code 1 is the body of `c->f`, which the
+first form makes a function of:
 
 ```sh
-$ xxd -s 0x2d0 temps.zfasl
+$ xxd -s 0x2d0 -l 0x20 temps.zfasl
 000002d0: 0300 0000 0000 0000 0c00 0000 0000 0000  ................
-000002e0: 0200 0000 0000 0000 0100 0000 0000 0000  ................
+000002e0: 0200 0000 0000 0000 0200 0000 0000 0000  ................
+```
+
+**Groups** (kind 4) is a count, the same as the top-level section's,
+then two numbers for each top-level form: how many objects have to be
+made before it runs, and how many code sections have to have their
+constants filled in. Each form's objects follow those of the forms
+before it, as does its code.
+
+The groups section of `temps.zfasl` says the first form needs objects 0
+to 8 and codes 0 and 1, and the second form needs every object, up to 20
+(`0x14`), and every code, up to 3:
+
+```sh
+$ xxd -s 0x2f0 temps.zfasl
+000002f0: 0400 0000 0000 0000 1400 0000 0000 0000  ................
+00000300: 0200 0000 0900 0000 0200 0000 1400 0000  ................
+00000310: 0300 0000 0000 0000                      ........
 ```
 
 ## Loading
@@ -239,10 +258,12 @@ it signals the error, and `c->f` stays undefined:
 ; => NIL
 ```
 
-The loader then builds every code object with its constants unfilled,
-makes the objects in two passes (each one, then what each cons and
-vector refers to), fills in the code's constants, and runs the top-level
-functions.
+The loader then builds every code object with its constants unfilled.
+For each top-level function in turn, it makes the objects the function's
+group adds in two passes (each one, then what each cons and vector
+refers to), fills in the constants of the code the group adds, and calls
+the function. A file without a groups section, which zisp wrote before
+version 1.1, has every object made before the first function runs.
 
 `(load "name")` with no type in the name, where no file has that name as
 it is, loads `name.zfasl`. When `name.lisp` exists and is newer than the
@@ -270,6 +291,29 @@ any form before it has taken effect at compile time. A `defclass`,
 is compiled as well as when the fasl is loaded, so the forms after it
 can expand macros that refer to what it defines.
 
+A `load-time-value` form in a compiled file is evaluated once, when the
+fasl loads, after the forms before it have run. `compile-file` makes it
+a top-level function of its own, placed before the function of the form
+it is in, that sets a symbol to its value, and the form reads that
+symbol. `shipping.lisp`:
+
+```lisp
+(defun make-shipping-table () (list :standard 3 :express 9))
+(defun shipping-table () (load-time-value (make-shipping-table)))
+```
+
+`make-shipping-table` is not defined while the file compiles, and the
+table is made when the fasl loads:
+
+```sh
+$ zisp -q --batch --eval '(file-namestring (compile-file "shipping.lisp"))'
+"shipping.zfasl"
+$ zisp -q --batch --eval '(load "shipping.zfasl")' --eval '(shipping-table)' --eval '(eq (shipping-table) (shipping-table))'
+T
+(:STANDARD 3 :EXPRESS 9)
+T
+```
+
 A fasl holds no pointers and nothing that depends on the machine that
 wrote it, so one written on any target zisp builds for loads on any
 other. The same source compiled by the same zisp gives the same bytes
@@ -295,12 +339,14 @@ that a loader can skip: a loader passes over a section of a kind it does
 not know, using its length. The count of slots that hold a local
 function was a zero field before, so an older fasl reads as having none,
 and an older loader passes over the slot numbers by the section's length.
-This zisp writes version 1.0.
+The groups section came in version 1.1. An older loader passes over it
+and makes every object before the first form runs. This zisp writes
+version 1.1.
 
 ```zig
 pub const MAGIC = "ZISPFASL";
 pub const MAJOR: u16 = 1;
-pub const MINOR: u16 = 0;
+pub const MINOR: u16 = 1;
 ```
 
 ## Text fasls
