@@ -261,8 +261,8 @@ Constants:
 Disassembly of RESTOCK-FORCED
 1 required, 0 optional, 1 locals
     0  LOAD_LOCAL 0  ; Y
-    1  STORE_LOCAL 1  ; X
-    2  LOAD_LOCAL 1  ; X
+    1  DUP
+    2  STORE_LOCAL 1  ; X
     3  LOAD_LOCAL 1  ; X
     4  ADD
     5  RETURN
@@ -316,8 +316,8 @@ A recursive inline function is expanded three times and then called:
 Disassembly of START-COUNTDOWN
 1 required, 0 optional, 3 locals
     0  LOAD_LOCAL 0  ; N
-    1  STORE_LOCAL 1  ; N
-    2  LOAD_LOCAL 1  ; N
+    1  DUP
+    2  STORE_LOCAL 1  ; N
     3  LOAD_FIXNUM 0
     4  NUM_EQUAL
     5  JUMP_IF_NIL 8
@@ -325,8 +325,8 @@ Disassembly of START-COUNTDOWN
     7  RETURN
     8  LOAD_LOCAL 1  ; N
     9  DEC
-   10  STORE_LOCAL 2  ; N
-   11  LOAD_LOCAL 2  ; N
+   10  DUP
+   11  STORE_LOCAL 2  ; N
    12  LOAD_FIXNUM 0
    13  NUM_EQUAL
    14  JUMP_IF_NIL 17
@@ -334,8 +334,8 @@ Disassembly of START-COUNTDOWN
    16  RETURN
    17  LOAD_LOCAL 2  ; N
    18  DEC
-   19  STORE_LOCAL 3  ; N
-   20  LOAD_LOCAL 3  ; N
+   19  DUP
+   20  STORE_LOCAL 3  ; N
    21  LOAD_FIXNUM 0
    22  NUM_EQUAL
    23  JUMP_IF_NIL 26

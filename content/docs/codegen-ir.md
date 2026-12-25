@@ -14,13 +14,13 @@ to aarch64 and x86_64 code.
 
 The passes, in order:
 
-1. `convert.zig` macroexpands the form and builds the tree of nodes, as
-   it does now.
-2. `infer.zig` gives each node a type, as it does now.
-3. Building turns the typed tree of one function into IR.
+1. `convert.zig` macroexpands the form and builds the tree of nodes.
+2. `infer.zig` gives each node a type.
+3. Building, in `ir_build.zig`, turns the typed tree of one function
+   into IR.
 4. Representation selection decides where a value is kept unboxed.
-5. Either lowering to bytecode, or the native backend for x86_64 or
-   aarch64. A function the native backend cannot compile yet is lowered
+5. Either lowering to bytecode, in `emit.zig`, or the native backend for
+   x86_64 or aarch64. A function the native backend cannot compile yet is lowered
    to bytecode.
 
 ## Functions, blocks and values
@@ -104,25 +104,81 @@ selection, lowering and the native backend read them.
 ### Representation selection
 
 Building emits `sf_` ops where `infer.zig` found every operand to be a
-single-float, which is where `emit.zig` emits the `_single_floats`
-instructions. An operand that is a `val` gets an `unbox_sf` in front of
+single-float. An operand that is a `val` gets an `unbox_sf` in front of
 it, and an `sf` result that flows into an op that takes a `val` gets a
-`box_sf` after it. Representation selection then moves the boxing out
-of loops:
+`box_sf` after it. Representation selection then removes checks that
+cannot fail and moves the boxing out of loops:
 
+- a `check_type` whose operand is a `box_sf` or a constant that already
+  has the checked type is removed;
+- a `copy` of `box_sf %x`, or of a single-float constant, becomes an
+  `sf` copy, followed by one `box_sf` of the copy for the uses that want
+  a `val`;
 - a phi whose every incoming value is `box_sf %x` is rewritten to a phi
   of the `%x` values, of representation `sf`, followed by one `box_sf`
   of the new phi for the uses that want a `val`;
 - `unbox_sf (box_sf %x)` is replaced by `%x`;
-- a `box_sf` or `unbox_sf` with no uses is removed.
+- a `box_sf` with no uses is removed.
 
-In the float dot product of `tests/lisp/unboxing-bench.lisp` this leaves
-the running sum in a floating-point register for the whole loop.
+`tests/disassemble-golden/dot-product.lisp` is the float dot product of
+`tests/lisp/unboxing-bench.lisp`. After representation selection its
+running sum `SUM` is `sf` for the whole loop, and the one `box_sf` is
+before the return. `tests/disassemble-golden/dot-product.ir` holds this
+text:
 
-`emit.zig` compiles that lambda to the listing below today. The
-`MUL_SINGLE_FLOATS` and `ADD_SINGLE_FLOATS` at 30 and 31 are where
-building emits `sf_mul` and `sf_add`. `SUM` is kept boxed in slot 2
-from one iteration to the next.
+```
+B0:
+  %0 = param 0 : val unknown  ; A
+  %1 = param 1 : val unknown  ; B
+  %2 = const_sf 0.0 : sf single_float
+  %4 = copy %2 : sf single_float  ; SUM
+  %5 = call_global LENGTH, %0, single : val unknown
+  %6 = const 0 : val fixnum[0,0]
+  %8 = copy %6 : val fixnum[0,0]  ; I
+  %9 = copy %5 : val unknown
+  jump B1
+
+B1:
+  %10 = phi [B0: %4] [B4: %26] : sf single_float  ; SUM
+  %11 = phi [B0: %8] [B4: %29] : val fixnum  ; I
+  %12 = greater_equal %11, %9 : bool
+  branch %12, B2, B3
+
+B2:
+  jump B5
+
+B3:
+  jump B4
+
+B4:
+  %14 = call_global SVREF, %0, %11, single : val unknown
+  %15 = check_type SINGLE-FLOAT, %14 : val single_float
+  %16 = unbox_sf %15 : sf single_float
+  %17 = call_global SVREF, %1, %11, single : val unknown
+  %18 = check_type SINGLE-FLOAT, %17 : val single_float
+  %19 = unbox_sf %18 : sf single_float
+  %20 = sf_mul %16, %19 : sf single_float
+  %23 = sf_add %10, %20 : sf single_float
+  %26 = copy %23 : sf single_float  ; SUM
+  %27 = fix_inc %11 : val unknown
+  %28 = check_type FIXNUM, %27 : val fixnum
+  %29 = copy %28 : val fixnum  ; I
+  jump B1
+
+B5:
+  %30 = phi [B2: %10] : sf single_float  ; SUM
+  %31 = phi [B2: %11] : val fixnum  ; I
+  %35 = box_sf %30 : val single_float
+  return %35
+```
+
+The bytecode machine has no unboxed values, so lowering to bytecode
+leaves out `box_sf`, `unbox_sf` and `box_bool`, and the
+`_single_floats` instructions take and give boxed floats. The listing
+of the same function as a lambda has `MUL_SINGLE_FLOATS` and
+`ADD_SINGLE_FLOATS` at 27 and 28, and no check of `SUM` where it is
+stored, since each value stored to it comes from the constant 0.0 or
+from `sf_add`:
 
 ```lisp
 (disassemble '(lambda (a b)
@@ -139,46 +195,42 @@ from one iteration to the next.
 Disassembly of an anonymous function
 2 required, 0 optional, 3 locals
     0  LOAD_CONST 0  ; constant 0
-    1  CHECK_TYPE 1  ; constant 1
-    2  STORE_LOCAL 2  ; SUM
-    3  LOAD_LOCAL 0  ; A
-    4  CALL_GLOBAL 2 1 single 0  ; constant 2
-    7  LOAD_FIXNUM 0
-    8  CHECK_TYPE 3  ; constant 3
-    9  STORE_LOCAL 3  ; I
-   10  STORE_LOCAL 4  ; LIMIT614
-   11  LOAD_LOCAL 3  ; I
-   12  LOAD_LOCAL 4  ; LIMIT614
-   13  GREATER_EQUAL
-   14  JUMP_IF_NIL 17
-   15  JUMP 39
-   16  JUMP 17
-   17  LOAD_LOCAL 2  ; SUM
-   18  LOAD_LOCAL 0  ; A
-   19  LOAD_LOCAL 3  ; I
-   20  CALL_GLOBAL 4 2 single 1  ; constant 4
-   23  CHECK_TYPE 1  ; constant 1
-   24  LOAD_LOCAL 1  ; B
-   25  LOAD_LOCAL 3  ; I
-   26  CALL_GLOBAL 4 2 single 2  ; constant 4
-   29  CHECK_TYPE 1  ; constant 1
-   30  MUL_SINGLE_FLOATS
-   31  ADD_SINGLE_FLOATS
-   32  CHECK_TYPE 1  ; constant 1
-   33  STORE_LOCAL 2  ; SUM
-   34  LOAD_LOCAL 3  ; I
-   35  INC_FIXNUM
-   36  CHECK_TYPE 3  ; constant 3
-   37  STORE_LOCAL 3  ; I
-   38  JUMP 11
-   39  LOAD_LOCAL 2  ; SUM
-   40  RETURN
+    1  STORE_LOCAL 2  ; SUM
+    2  LOAD_LOCAL 0  ; A
+    3  CALL_GLOBAL 1 1 single 0  ; constant 1
+    6  LOAD_FIXNUM 0
+    7  STORE_LOCAL 3  ; I
+    8  STORE_LOCAL 4  ; LIMIT620
+    9  LOAD_LOCAL 3  ; I
+   10  LOAD_LOCAL 4  ; LIMIT620
+   11  GREATER_EQUAL
+   12  JUMP_IF_NIL 14
+   13  JUMP 35
+   14  LOAD_LOCAL 2  ; SUM
+   15  LOAD_LOCAL 0  ; A
+   16  LOAD_LOCAL 3  ; I
+   17  CALL_GLOBAL 2 2 single 1  ; constant 2
+   20  CHECK_TYPE 3  ; constant 3
+   21  LOAD_LOCAL 1  ; B
+   22  LOAD_LOCAL 3  ; I
+   23  CALL_GLOBAL 2 2 single 2  ; constant 2
+   26  CHECK_TYPE 3  ; constant 3
+   27  MUL_SINGLE_FLOATS
+   28  ADD_SINGLE_FLOATS
+   29  STORE_LOCAL 2  ; SUM
+   30  LOAD_LOCAL 3  ; I
+   31  INC_FIXNUM
+   32  CHECK_TYPE 4  ; constant 4
+   33  STORE_LOCAL 3  ; I
+   34  JUMP 9
+   35  LOAD_LOCAL 2  ; SUM
+   36  RETURN
 Constants:
     0  0.0
-    1  SINGLE-FLOAT
-    2  LENGTH
-    3  FIXNUM
-    4  SVREF
+    1  LENGTH
+    2  SVREF
+    3  SINGLE-FLOAT
+    4  FIXNUM
 ```
 
 Comparisons give a `bool`. A `bool` used as a branch condition is
@@ -208,10 +260,11 @@ Values do not have to be loaded back after one, since nothing moved.
 Some variables stay in frame slots or cells instead of becoming values,
 and are read and written with the slot ops:
 
-- a variable a closure captures and something assigns lives in a cell,
-  as it does now;
-- a variable assigned inside a handler region and used outside it, or
-  in a landing block, lives in its frame slot. A raise can leave the
+- a variable a closure captures and something assigns lives in a cell;
+- a variable assigned inside a handler region that its binding is not
+  inside lives in its frame slot. The handler regions are the bodies of
+  `catch`, the protected form of `unwind-protect`, the bodies of
+  `ignore-errors` and `handler-case`, and dynamic blocks and tagbodies. A raise can leave the
   region from any raising instruction in it, and the variable's value at
   that point is in its slot, where the landing block reads it;
 - a special variable is read and written with the global ops;
@@ -220,8 +273,10 @@ and are read and written with the slot ops:
   pattern takes apart.
 
 Every other lexical variable becomes SSA values: its binding and each
-`setq` of it define a new value, and a block where two of its
-definitions meet starts with a phi for it. A captured variable nothing
+`setq` of it is a `copy` of the new value, and a block where two of its
+definitions meet starts with a phi for it. The block of a tag starts
+with a phi for each variable something assigns, since a `go` from later
+in the tagbody can reach it. A captured variable nothing
 assigns is a value, copied into the closure by `make_closure`.
 
 ## Control flow
@@ -325,6 +380,7 @@ The list being taken apart is in slot l.
 
 | Op | Operands | Result | Raises |
 | --- | --- | --- | --- |
+| `copy` | `%v` | as `%v`: a new definition of a variable | no |
 | `load_slot` | i | `val` | no |
 | `store_slot` | i, `%v: val` | none | no |
 | `make_cell` | i | none: slot i now holds a cell with its old value | allocates |
@@ -461,7 +517,7 @@ removed.
 | `global_ref`, `global_set` | `load_global`, `store_global` |
 | `function_ref` | `load_function` |
 | `call_global`, `call`, `apply` | the call op, in the mode the node's destination gives |
-| `primitive` | the generic, fixnum or single-float op, as `emit.zig` picks the instruction |
+| `primitive` | the generic, fixnum or single-float op, chosen by the operands' types |
 | `if_` | `branch` to two blocks that meet in a third, with a phi for each variable assigned in either branch and one for the value |
 | `progn` | its forms in order |
 | `let` | each binding's value, then `bind_special` for a special one, and `unbind` after the body unless the body returns |
@@ -494,8 +550,8 @@ are numbered as they are now.
 ### Blocks
 
 Blocks are laid out in the order building made them, which is source
-order. A block no path from the entry reaches is left out. A `jump` to
-the block laid out next is left out. A `branch` to two blocks the first
+order. A block no path from the entry reaches is left out. A `jump` is
+left out when every block laid out between it and its target is empty. A `branch` to two blocks the first
 of which comes next is `jump_if_nil` to the other, and otherwise
 `jump_if_nil` to the false block and `jump` to the true one.
 
@@ -504,19 +560,21 @@ of which comes next is `jump_if_nil` to the other, and otherwise
 The bytecode machine keeps values on its operand stack or in frame
 slots. Lowering gives each value one place:
 
-- the stack, when the value has one use, in its own block, and every
-  value defined after it and before that use is used up first. Building
-  from a tree makes nearly every value like this, and lowering pushes it
-  where it is defined and the op that uses it pops it;
-- its variable's slot, for a value that is a definition of a lexical
-  variable or a phi for one, when no other value of that variable is
-  live where it is defined. Lowering stores it there where it is
-  defined, and loads it at each use;
-- a hidden slot, for any other value.
+- its variable's slot, for a `copy` that defines a lexical variable, a
+  phi for one, and the values of `param`, `rest_arg`, `key_arg` and
+  `list_key`. Lowering stores it there where it is defined;
+- the stack, for every other value. Building from a tree gives each of
+  them at most one use, and lowering pushes it where it is defined and
+  the op that uses it pops it.
 
-A value kept in a slot whose definition is followed at once by a use on
-the stack is stored with `dup` and the store, as `(print (setq x 1))`
-does now.
+Each operand records the point in its block where the tree reads it,
+and lowering loads a value kept in a slot at that point. A `setq` later
+in the block cannot change what an earlier read saw, so every value of
+one variable can share the variable's slot, and the operands go on the
+stack in the order the tree evaluates them.
+
+A store followed at once by a load of the same slot is `dup` and the
+store, as `(print (setq x 1))` is:
 
 ```lisp
 (defun note-count (x)
@@ -538,18 +596,22 @@ Constants:
 
 ### Phis
 
-A phi's place is a slot: its variable's, or a hidden one. Each
-predecessor stores its incoming value into that slot before its
-terminator. When the incoming value is a definition of the same
-variable, it was already stored there and nothing is added. Where a
-predecessor stores several phis, it stores them in the order their
-values are on the stack, top first. An `mv` phi needs no store.
+A phi for a variable is kept in the variable's slot. Each of its
+incoming values is a definition of the same variable, stored there
+where it was made, so a predecessor adds no stores before its
+terminator.
+
+The value of an `if` or a `block` whose result is used is a phi kept on
+the stack: each predecessor leaves its incoming value on top, and the
+join block starts with it there. The `pending` phi that starts the
+cleanup block of `unwind-protect` is kept on the stack the same way, as
+two words. An `mv` phi needs no store.
 
 `value` is assigned in both branches of the `if`, so the block after it
 starts with a phi for `value`. Both incoming values are definitions of
 `value` and are stored to its slot, 1, where they are made, and the
-block at 13 loads it from there. The listing is what `emit.zig` makes
-today:
+block at 13 loads it from there. The binding of `value` at 1 is `DUP`
+and the store, since the comparison loads it next:
 
 ```lisp
 (defun clamp-reading (reading)
@@ -565,8 +627,8 @@ today:
 Disassembly of CLAMP-READING
 1 required, 0 optional, 1 locals
     0  LOAD_LOCAL 0  ; READING
-    1  STORE_LOCAL 1  ; VALUE
-    2  LOAD_LOCAL 1  ; VALUE
+    1  DUP
+    2  STORE_LOCAL 1  ; VALUE
     3  LOAD_FIXNUM 100
     4  GREATER
     5  JUMP_IF_NIL 9
@@ -592,7 +654,7 @@ the stack.
 
 In `sum-then-flag`, `a` is on the stack waiting for the `+` when the
 `return-from` leaves the block with 0, so `SLIDE 1` drops `a` from under
-the 0 before the jump to the block's end at 11:
+the 0 before the jump to the block's end at 10:
 
 ```lisp
 (defun sum-then-flag (a b)
@@ -608,16 +670,15 @@ Disassembly of SUM-THEN-FLAG
     1  LOAD_LOCAL 1  ; B
     2  LOAD_FIXNUM 5
     3  GREATER
-    4  JUMP_IF_NIL 9
+    4  JUMP_IF_NIL 8
     5  LOAD_FIXNUM 0
     6  SLIDE 1
-    7  JUMP 11
-    8  JUMP 10
-    9  LOAD_LOCAL 1  ; B
-   10  ADD
-   11  LOAD_CONST 0  ; constant 0
-   12  CALL_GLOBAL 1 2 tail 0  ; constant 1
-   15  RETURN_MV
+    7  JUMP 10
+    8  LOAD_LOCAL 1  ; B
+    9  ADD
+   10  LOAD_CONST 0  ; constant 0
+   11  CALL_GLOBAL 1 2 tail 0  ; constant 1
+   14  RETURN_MV
 Constants:
     0  :OK
     1  LIST
@@ -646,33 +707,31 @@ Disassembly of FIRST-OVER
     3  LOAD_LOCAL 0  ; READINGS
     4  LOAD_NIL
     5  STORE_LOCAL 4  ; R
-    6  STORE_LOCAL 5  ; REST614
-    7  LOAD_LOCAL 5  ; REST614
+    6  STORE_LOCAL 5  ; REST620
+    7  LOAD_LOCAL 5  ; REST620
     8  CALL_GLOBAL 1 1 single 0  ; constant 1
-   11  JUMP_IF_NIL 14
-   12  JUMP 31
-   13  JUMP 14
-   14  LOAD_LOCAL 5  ; REST614
-   15  CAR
+   11  JUMP_IF_NIL 13
+   12  JUMP 29
+   13  LOAD_LOCAL 5  ; REST620
+   14  CAR
+   15  DUP
    16  STORE_LOCAL 4  ; R
-   17  LOAD_LOCAL 4  ; R
-   18  LOAD_LOCAL 1  ; LIMIT
-   19  GREATER
-   20  JUMP_IF_NIL 27
-   21  LOAD_LOCAL 4  ; R
-   22  TO_MV
-   23  UNWIND 0 2
-   25  RETURN_MV
-   26  JUMP 27
-   27  LOAD_LOCAL 5  ; REST614
-   28  CDR
-   29  STORE_LOCAL 5  ; REST614
-   30  JUMP 7
+   17  LOAD_LOCAL 1  ; LIMIT
+   18  GREATER
+   19  JUMP_IF_NIL 25
+   20  LOAD_LOCAL 4  ; R
+   21  TO_MV
+   22  UNWIND 0 2
+   24  RETURN_MV
+   25  LOAD_LOCAL 5  ; REST620
+   26  CDR
+   27  STORE_LOCAL 5  ; REST620
+   28  JUMP 7
+   29  LOAD_NIL
+   30  STORE_LOCAL 4  ; R
    31  LOAD_NIL
-   32  STORE_LOCAL 4  ; R
-   33  LOAD_NIL
-   34  TO_MV
-   35  RETURN_MV
+   32  TO_MV
+   33  RETURN_MV
 Constants:
     0  *PRINT-BASE*
     1  ENDP
@@ -688,7 +747,7 @@ definition or loaded from its place, in operand order, before the op.
 `load_nil` for NIL, `load_t` for T, `load_fixnum n` for a fixnum within
 the signed 24-bit range, and `load_const k` for anything else.
 
-`emit.zig` makes the same choice today. -8388608 is the smallest signed
+-8388608 is the smallest signed
 24-bit number, and 8388608 is one past the largest:
 
 ```lisp
@@ -738,8 +797,8 @@ A `key_arg` whose one use is a `branch_unbound` is lowered with it:
 the phi the value flows into and target is the bound successor. The
 unbound successor follows, and stores the default into slot i.
 
-`emit.zig` today lowers `&key` this way, with a `JUMP` to the next
-instruction after each default that the IR's block layout leaves out:
+In `label-box`, each default is the unbound successor of its
+`key_arg`, and the next `key_arg` follows it with no `JUMP`:
 
 ```lisp
 (defun label-box (&key (width 10) height)
@@ -752,18 +811,16 @@ instruction after each default that the IR's block layout leaves out:
 Disassembly of LABEL-BOX
 0 required, 0 optional, more accepted, 2 locals
     0  CHECK_KEYS 0 0  ; constant 0
-    2  KEY_ARG 1 0 8  ; constant 1, WIDTH
+    2  KEY_ARG 1 0 7  ; constant 1, WIDTH
     5  LOAD_FIXNUM 10
     6  STORE_LOCAL 0  ; WIDTH
-    7  JUMP 8
-    8  KEY_ARG 2 1 14  ; constant 2, HEIGHT
-   11  LOAD_NIL
-   12  STORE_LOCAL 1  ; HEIGHT
-   13  JUMP 14
-   14  LOAD_LOCAL 0  ; WIDTH
-   15  LOAD_LOCAL 1  ; HEIGHT
-   16  CALL_GLOBAL 3 2 tail 0  ; constant 3
-   19  RETURN_MV
+    7  KEY_ARG 2 1 12  ; constant 2, HEIGHT
+   10  LOAD_NIL
+   11  STORE_LOCAL 1  ; HEIGHT
+   12  LOAD_LOCAL 0  ; WIDTH
+   13  LOAD_LOCAL 1  ; HEIGHT
+   14  CALL_GLOBAL 3 2 tail 0  ; constant 3
+   17  RETURN_MV
 Constants:
     0  #(:WIDTH :HEIGHT)
     1  :WIDTH
@@ -892,7 +949,7 @@ As `call`, with `apply` and no call-site word.
 
 #### `spread_start`
 
-`load_fixnum 0` and `store_local i`, where i is a hidden slot that
+`load_fixnum 0` and `store_local i`, where i is a frame slot that
 counts the arguments.
 
 #### `spread`
@@ -977,8 +1034,8 @@ Disassembly of SPLIT-COUNT
     2  CALL_GLOBAL 0 2 multiple 0  ; constant 0
     5  MV_PUSH 2
     6  STORE_LOCAL 1  ; LOOSE
-    7  STORE_LOCAL 2  ; BOXES
-    8  LOAD_LOCAL 2  ; BOXES
+    7  DUP
+    8  STORE_LOCAL 2  ; BOXES
     9  LOAD_LOCAL 1  ; LOOSE
    10  CALL_GLOBAL 1 2 tail 1  ; constant 1
    13  RETURN_MV
@@ -1282,44 +1339,57 @@ Slots: 0 is `LIMIT`, 1 and 2 are the block's state, 3 is `I` and 4 is
 
 ### IR
 
+`tests/disassemble-golden/sum-below.ir` holds the IR:
+
 ```
 B0:
-  %0 = param 0                    : val fixnum[0,1000000]   ; LIMIT
+  %0 = param 0 : val fixnum[0,1000000]  ; LIMIT
   save_state 1
-  %1 = const 0                    : val fixnum[0,0]         ; SUM
-  %2 = const 0                    : val fixnum[0,0]         ; I
+  %1 = const 0 : val fixnum[0,0]
+  %2 = const 0 : val fixnum[0,0]
+  %3 = copy %2 : val fixnum[0,0]  ; I
+  %4 = copy %1 : val fixnum[0,0]  ; SUM
   jump B1
 
-B1:                                                         ; tag NEXT
-  %3 = phi [B0: %1] [B3: %6]      : val fixnum              ; SUM
-  %4 = phi [B0: %2] [B3: %7]      : val fixnum              ; I
-  %5 = fix_greater_equal %4, %0   : bool
-  branch %5, B2, B3
+B1:
+  %5 = phi [B0: %3] [B4: %11] : val fixnum  ; I
+  %6 = phi [B0: %4] [B4: %9] : val fixnum  ; SUM
+  %7 = fix_greater_equal %5, %0 : bool
+  branch %7, B2, B3
 
 B2:
-  return %3
+  return %6
 
 B3:
-  %6 = fix_add %3, %4             : val unknown             ; SUM
-  %7 = fix_inc %4                 : val unknown             ; I
+  jump B4
+
+B4:
+  %8 = fix_add %6, %5 : val unknown
+  %9 = copy %8 : val fixnum  ; SUM
+  %10 = fix_inc %5 : val unknown
+  %11 = copy %10 : val fixnum  ; I
   jump B1
 ```
 
-Building also made a block after the tagbody for its NIL result, and
-one for the `when` with no `else`. No path reaches the first, since the
-tagbody ends in a `go`, and the second is empty and folded into the
-`branch`, so neither is in the IR.
+The bindings of `sum` and `i` are the copies `%4` and `%3`, and the
+`setq`s are the copies `%9` and `%11`. B1 is the block of the tag
+`next`, with a phi for each of the two variables, since both are
+assigned. B3 is the empty block the `when` with no `else` falls into.
+Building also made a block after the tagbody for its NIL result. No
+path reaches it, since the tagbody ends in a `go`, so it is not in the
+IR.
 
 ### Bytecode
 
-Places: `%0` is slot 0. `%1` and `%2` are definitions of `SUM` and `I`
-and go to slots 4 and 3, and so do the phis `%3` and `%4` and the new
-definitions `%6` and `%7`, since no two values of one variable are live
-at once. `%5` is used by the next op and stays on the stack.
+Places: `%0` is slot 0. The copies and phis of `SUM` go to slot 4 and
+those of `I` to slot 3. The constants, `%7`, and the results of
+`fix_add` and `fix_inc` are each used once and stay on the stack.
 
-B0 pushes `%1` and `%2` and stores the phis' slots, top first: `I`,
-then `SUM`. B3's definitions were stored to the phis' slots where they
-were made, so its `jump` adds no stores.
+B0 pushes the two constants, and the copies store them top first: `I`,
+then `SUM`. B4's copies were stored to the phis' slots where they were
+made, so its `jump` adds no stores. B3 is empty, so the `jump` from it
+to B4 is left out, and the `branch` in B1 is `JUMP_IF_NIL` to B3 with
+B2 laid out next.
 
 ```
     0  SAVE_STATE 1
@@ -1343,11 +1413,7 @@ were made, so its `jump` adds no stores.
    18  JUMP 5
 ```
 
-`emit.zig` today makes the same code with three more words, all of
-which no path reaches: a `JUMP 12` after the `RETURN`, and `LOAD_NIL`
-and `RETURN` for the tagbody's result.
-`tests/disassemble-golden/sum-below.expected` holds that listing, and
-changes to the one above when the IR replaces `emit.zig`.
+`tests/disassemble-golden/sum-below.expected` holds this listing.
 
 ### Native code
 
@@ -1387,16 +1453,16 @@ sum_below:                          ; x0 = context, x1 = slot 0
     lsl   x9, x9, #3
     str   x9, [x20, #16]
     ldr   x23, [x20]                ; %0 LIMIT
-    mov   x21, #0                   ; %1 SUM
-    mov   x22, #0                   ; %2 I
+    mov   x21, #0                   ; %4 SUM
+    mov   x22, #0                   ; %3 I
 B1:
-    cmp   x22, x23                  ; %5 = fix_greater_equal I, LIMIT
+    cmp   x22, x23                  ; %7 = fix_greater_equal I, LIMIT
     b.ge  B2
-    adds  x9, x21, x22              ; %6 = fix_add SUM, I
+    adds  x9, x21, x22              ; %8 = fix_add SUM, I
     b.vs  add_overflow
     mov   x21, x9
 after_add:
-    adds  x9, x22, #8               ; %7 = fix_inc I
+    adds  x9, x22, #8               ; %10 = fix_inc I
     b.vs  inc_overflow
     mov   x22, x9
     b     B1
@@ -1455,17 +1521,17 @@ sum_below:                          ; rdi = context, rsi = slot 0
     shl   rax, 3
     mov   [r12 + 16], rax
     mov   r15, [r12]                ; %0 LIMIT
-    xor   r13d, r13d                ; %1 SUM
-    xor   r14d, r14d                ; %2 I
+    xor   r13d, r13d                ; %4 SUM
+    xor   r14d, r14d                ; %3 I
 .B1:
-    cmp   r14, r15                  ; %5 = fix_greater_equal I, LIMIT
+    cmp   r14, r15                  ; %7 = fix_greater_equal I, LIMIT
     jge   .B2
-    mov   rax, r13                  ; %6 = fix_add SUM, I
+    mov   rax, r13                  ; %8 = fix_add SUM, I
     add   rax, r14
     jo    .add_overflow
     mov   r13, rax
 .after_add:
-    mov   rax, r14                  ; %7 = fix_inc I
+    mov   rax, r14                  ; %10 = fix_inc I
     add   rax, 8
     jo    .inc_overflow
     mov   r14, rax

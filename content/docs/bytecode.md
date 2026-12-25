@@ -7,8 +7,10 @@ toc: true
 ---
 `compile` turns a lambda expression into a function that runs on a stack
 machine instead of being walked by the interpreter. The compiler is in
-`src/compiler/`: `convert.zig`, `infer.zig` and `emit.zig` are its three
-passes, `bytecode.zig` holds the instruction set, and `vm.zig` runs it.
+`src/compiler/`: `convert.zig` and `infer.zig` build and type a tree,
+`ir_build.zig` turns the tree into the IR described in
+[Compiler IR](/docs/codegen-ir), `emit.zig` lowers the IR to bytecode,
+`bytecode.zig` holds the instruction set, and `vm.zig` runs it.
 
 With `ext:*evaluator-mode*` set to `:compile`, `eval`, `load` and the
 REPL compile every top-level form as the body of a function of no
@@ -37,7 +39,7 @@ the environment a macro's `&environment` parameter receives, and it is
 how a local binding hides a global macro or symbol macro of the same
 name.
 
-The tree records what the second pass has to know before it emits a
+The tree records what building the IR has to know before it reaches a
 binding:
 
 - which variables a closure captures, and which are assigned;
@@ -92,8 +94,8 @@ Disassembly of RESTOCK
     3  LOAD_LOCAL 0  ; COUNT
     4  LOAD_FIXNUM 1
     5  ADD_FIXNUMS
-    6  STORE_LOCAL 1  ; NEXT
-    7  LOAD_LOCAL 1  ; NEXT
+    6  DUP
+    7  STORE_LOCAL 1  ; NEXT
     8  LOAD_FIXNUM 2
     9  MUL_FIXNUMS
    10  RETURN
@@ -159,7 +161,8 @@ Constants:
     1  (INTEGER 48 48)
 ```
 
-The third pass emits each function's code, children first. A form is
+Building the IR and lowering it make each function's code, children
+first. A form is
 compiled for one of four destinations: for effect, one value on the
 stack, every value in the values register, or the function's own return.
 A call in return position is a tail call, unless a special binding or a
@@ -186,8 +189,8 @@ Disassembly of SPLIT-COUNT
     2  CALL_GLOBAL 0 2 multiple 0  ; constant 0
     5  MV_PUSH 2
     6  STORE_LOCAL 1  ; LOOSE
-    7  STORE_LOCAL 2  ; BOXES
-    8  LOAD_LOCAL 2  ; BOXES
+    7  DUP
+    8  STORE_LOCAL 2  ; BOXES
     9  LOAD_LOCAL 1  ; LOOSE
    10  CALL_GLOBAL 1 2 tail 1  ; constant 1
    13  RETURN_MV
@@ -617,7 +620,7 @@ closure captures that slot along with `target`:
 ```listing
 Disassembly of FIND-IN
 2 required, 0 optional, 1 locals
-    0  ENTER_BLOCK 2 16 0
+    0  ENTER_BLOCK 2 15 0
     3  LOAD_LOCAL 1  ; TARGET
     4  LOAD_LOCAL 2
     5  MAKE_CLOSURE 0 2  ; constant 0
@@ -627,8 +630,7 @@ Disassembly of FIND-IN
    12  LOAD_NIL
    13  TO_MV
    14  LEAVE
-   15  JUMP 16
-   16  RETURN_MV
+   15  RETURN_MV
 Constants:
     0  #<FUNCTION (LAMBDA)>
     1  MAPC

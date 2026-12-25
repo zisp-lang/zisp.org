@@ -83,27 +83,26 @@ Disassembly of CODEGEN-TAK
     0  LOAD_LOCAL 1  ; Y
     1  LOAD_LOCAL 0  ; X
     2  LESS
-    3  NOT
-    4  JUMP_IF_NIL 7
-    5  LOAD_LOCAL 2  ; Z
-    6  RETURN
-    7  LOAD_LOCAL 0  ; X
-    8  DEC
-    9  LOAD_LOCAL 1  ; Y
-   10  LOAD_LOCAL 2  ; Z
-   11  CALL_GLOBAL 0 3 single 0  ; constant 0
-   14  LOAD_LOCAL 1  ; Y
-   15  DEC
-   16  LOAD_LOCAL 2  ; Z
-   17  LOAD_LOCAL 0  ; X
-   18  CALL_GLOBAL 0 3 single 1  ; constant 0
-   21  LOAD_LOCAL 2  ; Z
-   22  DEC
-   23  LOAD_LOCAL 0  ; X
-   24  LOAD_LOCAL 1  ; Y
-   25  CALL_GLOBAL 0 3 single 2  ; constant 0
-   28  CALL_GLOBAL 0 3 tail 3  ; constant 0
-   31  RETURN_MV
+    3  JUMP_IF_TRUE 6
+    4  LOAD_LOCAL 2  ; Z
+    5  RETURN
+    6  LOAD_LOCAL 0  ; X
+    7  DEC
+    8  LOAD_LOCAL 1  ; Y
+    9  LOAD_LOCAL 2  ; Z
+   10  CALL_GLOBAL 0 3 single 0  ; constant 0
+   13  LOAD_LOCAL 1  ; Y
+   14  DEC
+   15  LOAD_LOCAL 2  ; Z
+   16  LOAD_LOCAL 0  ; X
+   17  CALL_GLOBAL 0 3 single 1  ; constant 0
+   20  LOAD_LOCAL 2  ; Z
+   21  DEC
+   22  LOAD_LOCAL 0  ; X
+   23  LOAD_LOCAL 1  ; Y
+   24  CALL_GLOBAL 0 3 single 2  ; constant 0
+   27  CALL_GLOBAL 0 3 tail 3  ; constant 0
+   30  RETURN_MV
 Constants:
     0  CODEGEN-TAK
 ```
