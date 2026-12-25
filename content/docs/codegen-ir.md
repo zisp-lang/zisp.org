@@ -1303,6 +1303,18 @@ function needs and fills them with NIL. Every slot native code writes
 is below the top, so a collection marks it. The VM pops the frame when
 the function returns.
 
+`load` in `src/compiler/executable_memory.zig` maps memory, copies a
+function's machine code into it, and makes it executable:
+
+- on macOS on aarch64, the mapping is `MAP_JIT`. The thread is switched
+  to writing with `pthread_jit_write_protect_np(0)` for the copy and
+  back to running after it, and `sys_icache_invalidate` clears the
+  instruction cache for the new code;
+- on Linux on x86_64, the mapping is made readable and writable, and
+  `mprotect` makes it readable and executable after the copy.
+
+On other targets `load` returns `error.Unsupported`.
+
 ## Example: `sum-below`
 
 `tests/disassemble-golden/sum-below.lisp`:
