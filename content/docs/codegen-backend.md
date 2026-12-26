@@ -139,9 +139,11 @@ TAK-NATIVE 9 3.3 ms
 | Measured on | Bytecode | Native | C, tagged | C, unboxed |
 | --- | --- | --- | --- | --- |
 | macOS, aarch64, 2026-12-25 | 51.2 to 52.0 ms | 3.3 to 3.5 ms | 1.9 to 2.0 ms | 1.3 to 1.4 ms |
+| Debian, x86_64, 2026-12-25 | 259.4 ms | 17.4 ms | 11.4 ms | 8.7 ms |
 
-Native TAK takes about 1.8 times as long as the tagged C version and
-runs about 15 times as fast as bytecode.
+Native TAK takes about 1.8 times as long as the tagged C version on
+aarch64 and 1.5 times as long on x86_64, and runs about 15 times as
+fast as bytecode on both.
 
 The build time is for one file of three functions, from starting `zig
 cc` to the binary being written. The first build of a session took 204
