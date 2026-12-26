@@ -13,7 +13,7 @@ them unqualified too. [Packages](/docs/packages) describes the layout.
 
 ## The package and its symbols
 
-The package exports 51 symbols:
+The package exports 52 symbols:
 
 ```lisp
 (let ((names '()))
@@ -24,15 +24,15 @@ The package exports 51 symbols:
 ```
 %RANDOM-STATE-FROM-WORDS %WALK-HEAP *COMMAND-LINE-ARGUMENTS*
 *DERIVE-FUNCTION-TYPES* *EVALUATOR-MODE* *GC-MAJOR-FLOOR* *GC-NURSERY-BYTES*
-*GC-TRIGGER* *GC-VERBOSE* *MODULE-PROVIDER-FUNCTIONS* *TCO-FRAME-COUNTER*
-BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME CONDITIONP DECODING-ERROR
-DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR FINALIZE FIND-CONDITION-CLASS
-GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER OPEN-TCP-STREAM POSIX-GETENV PROCESS
-PROCESS-ALIVE-P PROCESS-CLOSE PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT
-PROCESS-KILL PROCESS-OUTPUT PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT
-QUASIQUOTE QUIT RUN-PROGRAM SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE
-UNICODE-UPCASE UNQUOTE UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE
-WEAK-POINTERP
+*GC-TRIGGER* *GC-VERBOSE* *MODULE-PROVIDER-FUNCTIONS* *NATIVE-CODE*
+*TCO-FRAME-COUNTER* BACKTRACE CANCEL-FINALIZATION CONDITION-TYPE-NAME
+CONDITIONP DECODING-ERROR DELETE-DIRECTORY DOHASH EXIT FASL-VERSION-ERROR
+FINALIZE FIND-CONDITION-CLASS GC INTERACTIVE-INTERRUPT MAKE-WEAK-POINTER
+OPEN-TCP-STREAM POSIX-GETENV PROCESS PROCESS-ALIVE-P PROCESS-CLOSE
+PROCESS-ERROR PROCESS-EXIT-CODE PROCESS-INPUT PROCESS-KILL PROCESS-OUTPUT
+PROCESS-P PROCESS-PID PROCESS-STATUS PROCESS-WAIT QUASIQUOTE QUIT RUN-PROGRAM
+SAVE-IMAGE UNICODE-CAPITALIZE UNICODE-DOWNCASE UNICODE-UPCASE UNQUOTE
+UNQUOTE-SPLICING WEAK-POINTER WEAK-POINTER-VALUE WEAK-POINTERP
 ```
 
 ```lisp
@@ -509,6 +509,23 @@ Constants:
     0  SHELF-COUNT
 ```
 
+### `ext:*native-code*`
+
+`NIL` by default. When true, `compile` also makes machine code for the
+function, on macOS on aarch64 and x86_64 and on Linux on x86_64, when
+the native backend handles every form in it: fixnum arithmetic and
+comparison, `if` and the other forms that branch, local variables and
+loops, and calls to global functions. A function with any other form
+runs as bytecode. A call to a function with machine code runs the
+machine code. `disassemble` lists its bytecode.
+
+```lisp
+(defun shelf-total (shelves per-shelf) (* shelves per-shelf))
+(let ((ext:*native-code* t))
+  (compile 'shelf-total))
+(shelf-total 12 48)                                 ; => 576
+```
+
 ## Files and the process
 
 ### `ext:delete-directory` *pathspec*
@@ -890,6 +907,7 @@ compilation or top-level form.
 | `ext:*gc-verbose*` | Whether each collection prints what it reclaimed | `NIL` | [The collector](/docs/gc) |
 | `ext:*evaluator-mode*` | `:compile` compiles each top-level form, anything else interprets | `:INTERPRET` | [Bytecode](/docs/bytecode) |
 | `ext:*derive-function-types*` | Whether calls to compiled global functions are typed by their derived result type | `NIL` | [Bytecode](/docs/bytecode) |
+| `ext:*native-code*` | Whether `compile` makes machine code for the functions the native backend handles | `NIL` | [Compiler IR](/docs/codegen-ir) |
 | `ext:*tco-frame-counter*` | A symbol macro, not a variable: the number of calls in progress | Computed on each read | [Conditions](/docs/conditions) |
 
 `ext:*gc-nursery-bytes*` is the only one unbound in a fresh session:
@@ -897,6 +915,6 @@ compilation or top-level form.
 ```lisp
 (list *gc-trigger* *gc-major-floor* *gc-verbose*)   ; => (8388608 1048576 NIL)
 (boundp '*gc-nursery-bytes*)                        ; => NIL
-(list ext:*evaluator-mode* ext:*derive-function-types*)
-; => (:INTERPRET NIL)
+(list ext:*evaluator-mode* ext:*derive-function-types* ext:*native-code*)
+; => (:INTERPRET NIL NIL)
 ```

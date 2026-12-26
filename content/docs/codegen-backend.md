@@ -31,8 +31,9 @@ that every operand is a fixnum before using it and calls itself through
 a function cell, as a call to a global function has to. The other uses
 plain integers and direct calls, which is what the same function comes
 to once type inference knows its arguments are fixnums.
-`tests/codegen/tak.lisp` runs the same TAK compiled to bytecode. Each
-computes `(tak 24 16 8)`.
+`tests/codegen/tak.lisp` runs the same TAK compiled to bytecode, and
+again compiled to native code by the hand-rolled backend. Each computes
+`(tak 24 16 8)`.
 
 The two C versions, from `tests/codegen/tak.c`:
 
@@ -70,12 +71,14 @@ The Lisp version, from `tests/codegen/tak.lisp`:
                    (codegen-tak (1- z) x y))))
 
 (compile 'codegen-tak)
-(codegen-tak 24 16 8)                     ; => 9
-(disassemble 'codegen-tak)
 ```
 
+`codegen-tak-native` has the same body and is compiled with
+`ext:*native-code*` bound to T.
+
 Its arguments are not declared, so the bytecode uses the generic `LESS`
-and `DEC`, and each call goes through `CALL_GLOBAL` and its cache:
+and `DEC`, and each call goes through `CALL_GLOBAL` and its cache.
+`(disassemble 'codegen-tak)` shows:
 
 ```listing
 Disassembly of CODEGEN-TAK
@@ -121,14 +124,34 @@ TAK-BYTECODE 9 49.3 ms
 | --- | --- | --- | --- | --- |
 | macOS, aarch64, 2026-10-24 | 54.4 to 63.3 ms | 2.2 to 2.4 ms | 1.6 to 1.7 ms | 101 to 204 ms |
 
+After the hand-rolled backend was written, the whole script, run three
+times on 2026-12-25 with a `-Doptimize=ReleaseFast` build of zisp:
+
+```sh
+$ zig build -Doptimize=ReleaseFast
+$ tests/run-codegen-tak.sh
+ZIG-CC build 68 ms
+TAK-C boxed 9 1.9 ms, unboxed 9 1.3 ms
+TAK-BYTECODE 9 51.2 ms
+TAK-NATIVE 9 3.3 ms
+```
+
+| Measured on | Bytecode | Native | C, tagged | C, unboxed |
+| --- | --- | --- | --- | --- |
+| macOS, aarch64, 2026-12-25 | 51.2 to 52.0 ms | 3.3 to 3.5 ms | 1.9 to 2.0 ms | 1.3 to 1.4 ms |
+
+Native TAK takes about 1.8 times as long as the tagged C version and
+runs about 15 times as fast as bytecode.
+
 The build time is for one file of three functions, from starting `zig
 cc` to the binary being written. The first build of a session took 204
 ms and the later ones 101 ms.
 
 Cranelift was not measured: building it would download its crates,
 which this comparison did not do. The hand-rolled backend was not
-measured: there is no prototype of it. The figures below for those two
-are therefore reasoning, and say so.
+measured when the comparison was written, since there was no prototype
+of it then. The figures below for those two are therefore reasoning,
+and say so, except where the hand-rolled figures above are cited.
 
 ## Implementation effort
 
@@ -166,9 +189,11 @@ times as fast as bytecode, and unboxed C about 34 times.
 **Cranelift.** Not measured. Cranelift does less optimization than LLVM
 at `-O2`, so the expectation is code between bytecode and LLVM's.
 
-**Hand-rolled.** Not measured. A simple code generator without a
-register allocator of note would also land between bytecode and LLVM's
-output, closer to bytecode the less work goes into it.
+**Hand-rolled.** Not measured at the time. A simple code generator
+without a register allocator of note would also land between bytecode
+and LLVM's output, closer to bytecode the less work goes into it.
+Measured since, above: native TAK runs about 15 times as fast as
+bytecode and takes about 1.8 times as long as tagged C.
 
 ## Dependency cost
 
