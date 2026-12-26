@@ -511,7 +511,8 @@ Constants:
 
 ### `ext:*native-code*`
 
-`NIL` by default. When true, `compile` also makes machine code for the
+`NIL` by default, and `T` in zisp built with `zig build
+-Dnative-code=true`. When true, `compile` also makes machine code for the
 function, on macOS on aarch64 and x86_64 and on Linux on x86_64, when
 the native backend handles every form in it: fixnum arithmetic and
 comparison, `if` and the other forms that branch, local variables and

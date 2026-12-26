@@ -442,7 +442,9 @@ to it, and anything else that keeps a value across an allocation holds
 it on the Lisp stack. Holding reclaimed blocks back means the run keeps
 every byte it ever allocated, so it needs several gigabytes. It takes
 over 40 minutes in a Debug build, so CI does not run it and it is run
-locally instead.
+locally instead. Adding `-Dnative-code=true` starts every test with
+`ext:*native-code*` true, so the functions `compile` can make machine
+code for run as native code under the same collections.
 
 ## When it runs
 

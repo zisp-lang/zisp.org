@@ -1321,7 +1321,11 @@ that it holds a function with native code that takes exactly as many
 arguments as the call passes. When it does, the call stores the
 arguments to the slots past the frame's own and calls the native entry
 with those slots as the callee's frame, with no VM frame in between.
-Otherwise it goes through `call`.
+Otherwise it goes through `call`. A call in `tail` mode that takes the
+direct path copies the arguments down to the frame's first slots,
+restores the registers and the machine stack as its caller had them,
+and jumps to the callee's entry, so the callee's frame replaces this
+one and a loop of tail calls runs in constant stack.
 
 ### Registers and slots
 
