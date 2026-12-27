@@ -559,8 +559,9 @@ Debug> :abort
 * 
 ```
 
-A Ctrl-C typed while the REPL or the debugger waits for a line is
-dropped.
+Compiled code takes the interrupt at the next backward jump, and
+machine code at the start of the next pass through a loop. A Ctrl-C
+typed while the REPL or the debugger waits for a line is dropped.
 
 ## Backtraces
 

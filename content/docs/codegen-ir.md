@@ -1285,8 +1285,9 @@ when `EXT:*NATIVE-CODE*` is true at `compile` time, which it is by
 default, and the target is aarch64 or x86_64. It handles parameters, constants, copies,
 `box_bool`, `save_state` (which native code does not need, so it emits
 nothing), `jump`, `branch`, `return`, the generic and `fix_` arithmetic
-and comparison ops, `eq`, `not`, and `call_global` in `single` or
-`tail` mode. A function holding any other op, or a value kept as an
+and comparison ops, `eq`, `not`, `car`, `cdr`, `cons`, `check_type`,
+`load_global`, `store_global`, `load_function`, and `call_global` in
+`single` or `tail` mode. A function holding any other op, or a value kept as an
 `sf` or `mv`, stays bytecode. So does a function that makes a closure,
 or one with `&optional`, `&rest` or `&key` parameters. A lambda inside the
 function, such as the one a `defun` in a compiled top-level form
@@ -1294,9 +1295,10 @@ defines, gets machine code of its own on the same terms. A reference to
 a variable of an enclosing function is not among the forms the backend
 handles.
 
-The code holds addresses of the session that compiled it in three
-places: a symbol, the function cell of a symbol a call reaches, and a
-constant slot of the function. Each is an 8-byte word, in the literal
+The code holds addresses of the session that compiled it in five
+places: a symbol, the function cell of a symbol a call or `function`
+reaches, the value cell of a global variable, a constant slot of the
+function, and the word that says a Ctrl-C waits to be taken. Each is an 8-byte word, in the literal
 pool after the code on aarch64 and in a `movabs` on x86_64, and the
 assembler records its offset as a relocation. A fasl or an image saves
 the code with those words zeroed, and the loader writes its own
@@ -1329,9 +1331,14 @@ register. Status 2 means an error is in flight, its `@intFromError` in
 
 The runtime entries return a value and a status the same way:
 
-- `fallback(ctx, which, args, count)` calls the standard function for a
-  primitive whose operands are not fixnums, or whose fixnum result
-  overflowed, as `VM.fallback` does;
+- `fallback(ctx, which, args, count)` runs the slow path `which`
+  names: it calls the standard function for a primitive whose operands
+  are not fixnums, or whose fixnum result overflowed, as `VM.fallback`
+  does, and the same for `car` or `cdr` of a value that is not a cons.
+  It also allocates a cons, checks a value against a type a tag test
+  does not decide, reads a global variable or function whose cell held
+  the unbound marker, signaling the error if it still does, and takes a
+  waiting Ctrl-C;
 - `call(ctx, symbol, args, count, multiple)` calls the function in a
   symbol's function cell, for a callee that has no native code or does
   not take that many arguments;
@@ -1398,8 +1405,19 @@ machine frame for its runtime call and pops it before going back.
 
 A slow path, the code a primitive runs when its operands are not
 fixnums or its result overflows, is placed after the function body, so
-the fixnum case falls through. A compare used only by a branch, or by a
-`not` used only by a branch, becomes one compare and conditional branch.
+the fixnum case falls through. `car` and `cdr` test for the cons tag
+and load the field, and go to the slow path for anything else, nil
+included. `check_type` tests the tag for `fixnum`, `single-float`,
+`cons` and `list`, and goes to the slow path for any other type.
+`load_global` and `load_function` load the cell and go to the slow path
+when it holds the unbound marker. `store_global` stores to the value
+cell. `cons` always goes to the slow path. A compare used only by a
+branch, or by a `not` used only by a branch, becomes one compare and
+conditional branch.
+
+A block that a later block jumps back to, the head of a loop, starts by
+loading the interrupt word and going to a slow path when it is not
+zero, so a Ctrl-C stops a loop that makes no call.
 
 aarch64 loads a constant that does not fit an immediate, such as the
 address of a symbol's function cell, from a literal pool after the
@@ -1415,8 +1433,11 @@ code makes a runtime call:
 - before calling `fallback` or `call`, native code stores its machine
   frame pointer and its frame's address in the context record, as `fp`
   and `frame`;
-- the runtime entry walks from there to the frame the VM entered native
-  code with, which the context record holds as `entry`. Each native
+- the runtime entry records the context as pending. Before anything
+  reads the calls in progress or pushes another, the evaluator walks
+  from there to the frame the VM entered native code with, which the
+  context record holds as `entry`, so a runtime call that does neither,
+  such as a cons allocation, walks nothing. Each native
   frame's function is in the slot below the frame, its arguments are its
   first slots, and its caller's frame pointer and return address are in
   its machine frame. The call that returns there records how many slots
@@ -1428,8 +1449,8 @@ code makes a runtime call:
   code with machine code the evaluator keeps, and the call that returns
   there gives the position the call was written at. `compile` records
   that position for each call when it makes the machine code;
-- the entry lists those calls before running, and takes them off again
-  when it returns or a non-local exit leaves it.
+- the walk lists those calls among the calls in progress, and the entry
+  takes them off again when it returns or a non-local exit leaves it.
 
 A non-local exit, a `throw`, a `return-from` or `go` to an enclosing
 form, or a condition handled outside, leaves native frames as a status
@@ -1649,8 +1670,8 @@ B2 laid out next.
 ### Native code
 
 The machine code below is what `src/compiler/native.zig` makes for
-`sum-below` compiled with `EXT:*NATIVE-CODE*` true, disassembled with
-`llvm-objdump`. The labels and comments are added.
+`sum-below` compiled with `EXT:*NATIVE-CODE*` true. The labels and
+comments are added.
 
 `I` (`%5`, `%11`) and `SUM` (`%6`, `%9`) are kept in pool registers,
 x2 and x3 on aarch64 and rcx and rdx on x86_64. `LIMIT` is a parameter,
@@ -1661,15 +1682,20 @@ tagged fixnum has the range of a 64-bit word shifted right 3, so a
 64-bit signed overflow of the tagged add is a fixnum overflow, and the
 overflow flag tests it.
 
-Slot 1 is where `I` is saved across the `fix_add` slow path, since
-`fix_inc` reads it after. Slot 2 is where `SUM` is saved across the
-`fix_inc` slow path. Slots 3 and 4 pass the operands to `fallback`. The
-setup checks the stacks and fills slots 1 and 2 with NIL. It stays in
-the entry block, since B1, the first block with a slow path, is also
-reached from B4. `save_state` emits nothing.
+Slot 1 is where `I` is saved across the interrupt check and the
+`fix_add` slow path, since `fix_inc` reads it after. Slot 2 is where
+`SUM` is saved across the `fix_inc` slow path, and slot 3 is where the
+`SUM` that comes into B1 is saved across the interrupt check. Slots 4
+and 5 pass the operands to `fallback`. The setup checks the stacks and
+fills slots 1 to 3 with NIL. It stays in the entry block, since B1, the
+first block with a slow path, is also reached from B4. `save_state`
+emits nothing.
 
 The B0 to B1 edge moves `%3` into `I` and `%4` into `SUM`, a swap of
-the two registers that hold the constants.
+the two registers that hold the constants. B1 is the head of the loop,
+since B4 jumps back to it, so it starts by testing the interrupt word.
+The listings show the code with the words a loader patches zeroed, so
+the interrupt word's address reads 0.
 
 aarch64:
 
@@ -1681,18 +1707,23 @@ sum_below:                          ; x19 = context, x20 = slot 0
     ldr   x17, [x19, #0x8]          ;   against floor
     cmp   x16, x17
     b.lo  exhausted
-    add   x16, x20, #0x28           ;   end of slot 4
+    add   x16, x20, #0x30           ;   end of slot 5
     ldr   x17, [x19]                ;   against limit
     cmp   x16, x17
     b.hi  exhausted
-    str   x21, [x20, #0x8]          ;   NIL to slots 1
-    str   x21, [x20, #0x10]         ;   and 2
+    str   x21, [x20, #0x8]          ;   NIL to slots 1,
+    str   x21, [x20, #0x10]         ;   2
+    str   x21, [x20, #0x18]         ;   and 3
     mov   x2, #0x0                  ; %1
     mov   x3, #0x0                  ; %2
     mov   x17, x2                   ; edge B0 to B1
     mov   x2, x3
     mov   x3, x17
 B1:
+    ldr   x15, interrupt_word       ; the interrupt word's address
+    ldr   x15, [x15]
+    cbnz  x15, interrupted
+after_check:
     ldr   x17, [x20]                ; LIMIT
     cmp   x2, x17                   ; %7 = fix_greater_equal I, LIMIT
     b.lt  B4
@@ -1710,30 +1741,45 @@ after_add:
     mov   x2, x15                   ; %11
 after_inc:
     b     B1
-add_overflow:
-    str   x3, [x20, #0x18]          ; operands to slots 3
-    str   x2, [x20, #0x20]          ;   and 4
+interrupted:
     str   x2, [x20, #0x8]           ; save I to slot 1
+    str   x3, [x20, #0x18]          ; save SUM to slot 3
     str   x29, [x19, #0x60]         ; machine frame to fp
     str   x20, [x19, #0x68]         ; frame to frame
     mov   x0, x19
-    mov   x1, #0x0                  ; fallback +
-    add   x2, x20, #0x18
-    mov   x3, #0x2
+    mov   x1, #0x10                 ; fallback: take the interrupt
+    add   x2, x20, #0x20
+    mov   x3, #0x0                  ; no operands
     ldr   x16, [x19, #0x28]         ; fallback entry
     blr   x16
     cbnz  x1, epilogue              ; status 2 goes to the caller
+    ldr   x2, [x20, #0x8]           ; reload I
+    ldr   x3, [x20, #0x18]          ; reload SUM
+    b     after_check
+add_overflow:
+    str   x3, [x20, #0x20]          ; operands to slots 4
+    str   x2, [x20, #0x28]          ;   and 5
+    str   x2, [x20, #0x8]           ; save I to slot 1
+    str   x29, [x19, #0x60]
+    str   x20, [x19, #0x68]
+    mov   x0, x19
+    mov   x1, #0x0                  ; fallback +
+    add   x2, x20, #0x20
+    mov   x3, #0x2
+    ldr   x16, [x19, #0x28]
+    blr   x16
+    cbnz  x1, epilogue
     mov   x3, x0                    ; the bignum, to SUM
     ldr   x2, [x20, #0x8]           ; reload I
     b     after_add
 inc_overflow:
-    str   x2, [x20, #0x18]          ; operand to slot 3
+    str   x2, [x20, #0x20]          ; operand to slot 4
     str   x3, [x20, #0x10]          ; save SUM to slot 2
     str   x29, [x19, #0x60]
     str   x20, [x19, #0x68]
     mov   x0, x19
     mov   x1, #0x7                  ; fallback 1+
-    add   x2, x20, #0x18
+    add   x2, x20, #0x20
     mov   x3, #0x1
     ldr   x16, [x19, #0x28]
     blr   x16
@@ -1742,12 +1788,15 @@ inc_overflow:
     ldr   x3, [x20, #0x10]          ; reload SUM
     b     after_inc
 exhausted:
-    mov   x16, #0xab                ; StackExhausted
+    mov   x16, #0xac                ; StackExhausted
     str   x16, [x19, #0x10]         ;   to err
     mov   x1, #0x2                  ; status: failed
 epilogue:
     ldp   x29, x30, [sp], #0x10
     ret
+    brk   #0x0                      ; aligns the pool to 8 bytes
+interrupt_word:
+    .quad 0x0
 ```
 
 x86_64, System V:
@@ -1758,17 +1807,22 @@ sum_below:                          ; rbx = context, r12 = slot 0
     mov   rbp, rsp
     cmp   rsp, qword ptr [rbx + 0x8]   ; setup: machine stack against floor
     jb    exhausted
-    lea   rax, [r12 + 0x28]         ;   end of slot 4
+    lea   rax, [r12 + 0x30]         ;   end of slot 5
     cmp   rax, qword ptr [rbx]      ;   against limit
     ja    exhausted
-    mov   qword ptr [r12 + 0x8], r13   ;   NIL to slots 1
-    mov   qword ptr [r12 + 0x10], r13  ;   and 2
+    mov   qword ptr [r12 + 0x8], r13   ;   NIL to slots 1,
+    mov   qword ptr [r12 + 0x10], r13  ;   2
+    mov   qword ptr [r12 + 0x18], r13  ;   and 3
     xor   ecx, ecx                  ; %1
     xor   edx, edx                  ; %2
     mov   r11, rcx                  ; edge B0 to B1
     mov   rcx, rdx
     mov   rdx, r11
 B1:
+    movabs r10, 0x0                 ; the interrupt word's address
+    cmp   qword ptr [r10], 0x0
+    jne   interrupted
+after_check:
     mov   r11, qword ptr [r12]      ; LIMIT
     cmp   rcx, r11                  ; %7 = fix_greater_equal I, LIMIT
     jl    B4
@@ -1788,31 +1842,47 @@ after_add:
     mov   rcx, r10                  ; %11
 after_inc:
     jmp   B1
-add_overflow:
-    mov   qword ptr [r12 + 0x18], rdx  ; operands to slots 3
-    mov   qword ptr [r12 + 0x20], rcx  ;   and 4
+interrupted:
     mov   qword ptr [r12 + 0x8], rcx   ; save I to slot 1
+    mov   qword ptr [r12 + 0x18], rdx  ; save SUM to slot 3
     mov   qword ptr [rbx + 0x60], rbp  ; machine frame to fp
     mov   qword ptr [rbx + 0x68], r12  ; frame to frame
     mov   rdi, rbx
-    xor   esi, esi                  ; fallback +
-    lea   rdx, [r12 + 0x18]
-    mov   ecx, 0x2
+    mov   esi, 0x10                 ; fallback: take the interrupt
+    lea   rdx, [r12 + 0x20]
+    xor   ecx, ecx                  ; no operands
     mov   rax, qword ptr [rbx + 0x28]  ; fallback entry
     call  rax
     test  rdx, rdx
     jne   epilogue                  ; status 2 goes to the caller
+    mov   rcx, qword ptr [r12 + 0x8]   ; reload I
+    mov   rdx, qword ptr [r12 + 0x18]  ; reload SUM
+    jmp   after_check
+add_overflow:
+    mov   qword ptr [r12 + 0x20], rdx  ; operands to slots 4
+    mov   qword ptr [r12 + 0x28], rcx  ;   and 5
+    mov   qword ptr [r12 + 0x8], rcx   ; save I to slot 1
+    mov   qword ptr [rbx + 0x60], rbp
+    mov   qword ptr [rbx + 0x68], r12
+    mov   rdi, rbx
+    xor   esi, esi                  ; fallback +
+    lea   rdx, [r12 + 0x20]
+    mov   ecx, 0x2
+    mov   rax, qword ptr [rbx + 0x28]
+    call  rax
+    test  rdx, rdx
+    jne   epilogue
     mov   rdx, rax                  ; the bignum, to SUM
     mov   rcx, qword ptr [r12 + 0x8]   ; reload I
     jmp   after_add
 inc_overflow:
-    mov   qword ptr [r12 + 0x18], rcx  ; operand to slot 3
+    mov   qword ptr [r12 + 0x20], rcx  ; operand to slot 4
     mov   qword ptr [r12 + 0x10], rdx  ; save SUM to slot 2
     mov   qword ptr [rbx + 0x60], rbp
     mov   qword ptr [rbx + 0x68], r12
     mov   rdi, rbx
     mov   esi, 0x7                  ; fallback 1+
-    lea   rdx, [r12 + 0x18]
+    lea   rdx, [r12 + 0x20]
     mov   ecx, 0x1
     mov   rax, qword ptr [rbx + 0x28]
     call  rax
@@ -1822,7 +1892,7 @@ inc_overflow:
     mov   rdx, qword ptr [r12 + 0x10]  ; reload SUM
     jmp   after_inc
 exhausted:
-    mov   qword ptr [rbx + 0x10], 0xab ; StackExhausted to err
+    mov   qword ptr [rbx + 0x10], 0xac ; StackExhausted to err
     mov   edx, 0x2                  ; status: failed
 epilogue:
     pop   rbp
@@ -1830,10 +1900,16 @@ epilogue:
 ```
 
 The push of `rbp` and the return address leave the stack 16-byte
-aligned at each `call`, as System V requires. 0xab is
+aligned at each `call`, as System V requires. 0xac is
 `@intFromError(error.StackExhausted)` in the build the listings come
 from.
 
 Once `SUM` holds a bignum after an overflow, the next `fix_add` treats
 it as a fixnum and adds its tagged word. Safety 0 trusts the `fixnum`
 declaration, and the VM's `ADD_FIXNUMS` does the same.
+
+`tests/disassemble-golden/sum-below.aarch64` and
+`tests/disassemble-golden/sum-below.x86_64` hold these listings as the
+decoders in `src/compiler/decode_aarch64.zig` and
+`src/compiler/decode_x86_64.zig` write them, and a test checks that the
+backend still makes them.

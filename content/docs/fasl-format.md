@@ -143,6 +143,8 @@ zero, and the loader writes the address of its own session there:
 | 1 | a symbol | the symbol, as an object index |
 | 2 | the address of a symbol's function cell | the symbol, as an object index |
 | 3 | the address of one of the function's constants | the constant's number |
+| 4 | the address of a symbol's value cell | the symbol, as an object index |
+| 5 | the address of the word that is nonzero while a Ctrl-C waits to be taken | 0 |
 
 The first section of `temps.zfasl` is a code section of 88 bytes. Its
 fields read: no name, no parameters, flags 2, no other slots, at most 3

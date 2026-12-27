@@ -158,7 +158,8 @@ to a multiple of 8. An image holds, in this order:
    the source file its call sites were written in, the length of the
    code, the code, each relocation as an offset, a kind and an 8-byte
    operand, and each call site, as a fasl holds them. A relocation's
-   operand is a reference to the symbol, or the number of the constant.
+   operand is a reference to the symbol, the number of the constant, or 0
+   for the interrupt flag.
 3. **Packages** (kind 3): a count, then for each package its name, its
    nicknames, and the indices of the packages it uses.
 4. **Objects** (kind 4): a count, then each object as a tag and its
