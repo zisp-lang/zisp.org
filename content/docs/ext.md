@@ -61,7 +61,7 @@ Each example below is a top-level form in a file passed to
 
 ## Images
 
-### `ext:save-image` *path*
+### `ext:save-image` *path* `&key` `:executable` `:toplevel`
 
 Writes everything the session holds to the file *path* and returns `T`.
 `zisp --image path` starts a later session from that file instead of
@@ -96,6 +96,57 @@ error:
 (handler-case (ext:save-image "/no/such/directory/stock.zimg")
   (file-error (e) (type-of e)))
 ; => FILE-ERROR
+```
+
+With `:executable t`, the file holds a copy of the zisp program
+followed by the image, and runs as a program of its own, with no `zisp`
+needed on the `PATH`. The file is made readable and runnable by
+everyone and writable by its owner. `:toplevel` names a function the
+program calls when it starts, with `ext:*command-line-arguments*`
+bound to a list of every argument it was given. The program exits with
+the code `quit` gives, with 0 when the function returns, and with 1
+after printing the report of an error it does not handle.
+
+`report.lisp`:
+
+```lisp
+(defvar *stock* (list :bolts 120 :nuts 340 :washers 75))
+(defun report ()
+  (dolist (item ext:*command-line-arguments*)
+    (format t "~A ~D~%" item (getf *stock* (intern (string-upcase item) :keyword))))
+  (quit (length ext:*command-line-arguments*)))
+(ext:save-image "report" :executable t :toplevel 'report)
+```
+
+```sh
+$ zisp -q --batch --load report.lisp
+$ ./report bolts washers; echo "exit=$?"
+bolts 120
+washers 75
+exit=2
+```
+
+An executable saved without `:toplevel` takes the options `zisp`
+takes, and starts from its image in place of the boot sources:
+
+```sh
+$ zisp -q --batch --eval '(defun shelf-count () 12)' --eval '(ext:save-image "stock" :executable t)'
+SHELF-COUNT
+T
+$ ./stock -q --batch --eval '(shelf-count)'
+12
+```
+
+`:toplevel` without `:executable t` is a program error, and a
+`:toplevel` that is neither a symbol nor a function is a type error:
+
+```lisp
+(handler-case (ext:save-image "stock.zimg" :toplevel 'car)
+  (program-error (e) (type-of e)))
+; => PROGRAM-ERROR
+(handler-case (ext:save-image "stock" :executable t :toplevel 42)
+  (type-error (e) (type-of e)))
+; => TYPE-ERROR
 ```
 
 A build without file system code (see [embedding](/docs/embedding))

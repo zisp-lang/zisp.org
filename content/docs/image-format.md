@@ -347,6 +347,20 @@ IMAGE-COLD-START the same session saved twice gives the same bytes
 IMAGE-COLD-START 5.6 ms, best of 10, limit 50 ms
 ```
 
+## Executables
+
+`(ext:save-image "report" :executable t)` writes the zisp program, then
+the image, then a 24-byte trailer: the image's length and a flag that is
+1 when the image names a `:toplevel` function, as little-endian 64-bit
+integers, then the 8 bytes `ZISPEXE\0`. Each time zisp starts, it reads
+the end of its own program file. When the file ends in a trailer whose
+length fits in the file, zisp starts from the image before it. With the
+flag set, it calls the function in place of reading its options.
+
+A save from a program that holds an image copies only the program, so
+the new file holds one image. A trailer that names more bytes than the
+file holds is not a trailer, and zisp starts from the boot sources.
+
 ## Versions
 
 A file whose major version, or whose instruction set, is not the one
