@@ -205,6 +205,34 @@ Constants:
     1  LIST
 ```
 
+### Warnings
+
+`compile` and `compile-file` signal a `warning` for each free variable
+they compile a reference or assignment to that is neither special nor
+constant, and a `style-warning` for each global function they compile a
+call to, or a `#'` of, that was not defined when the call was compiled
+and that no `defun` defines by the end of the compilation unit. Each
+name is reported once in a unit. The warnings are signaled when the
+unit ends: the outermost `with-compilation-unit`, or the call to
+`compile` or `compile-file` when none is open. `with-compilation-unit`
+with `:override t` opens a unit of its own inside another.
+
+warnings-p, the second value, is true when any warning or error was
+signaled while compiling, and failure-p, the third, when one that is not
+a style warning was. The counts and values match SBCL's on the cases in
+`tests/lisp/compiler-warnings.lisp`.
+
+```lisp
+(compile nil '(lambda (count) (restock-rule count on-order)))
+; WARNING: undefined variable: ON-ORDER
+; WARNING: undefined function: RESTOCK-RULE
+; => #<FUNCTION (LAMBDA)>, T, T
+
+(with-compilation-unit ()
+  (compile 'shelf-count '(lambda () (shelf-width)))
+  (defun shelf-width () 4))                 ; no warning
+```
+
 ## Encoding
 
 An instruction is a 32-bit word: the opcode in the low 8 bits and
