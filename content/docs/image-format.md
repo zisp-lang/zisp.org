@@ -126,13 +126,13 @@ an offset that is a multiple of 8.
 | 20 | 4 | section count |
 | 24 | 8 | length of the whole file in bytes |
 
-The header of `inventory.zimg`: little-endian, version 4.0, six
-sections, and a length of `0x19d210` bytes:
+The header of `inventory.zimg`: little-endian, version 4.1, six
+sections, and a length of `0x19d2d0` bytes:
 
 ```sh
 $ xxd inventory.zimg | head -2
-00000000: 5a49 5350 494d 4700 0100 0000 0400 0000  ZISPIMG.........
-00000010: 9716 516b 0600 0000 10d2 1900 0000 0000  ..Qk............
+00000000: 5a49 5350 494d 4700 0100 0000 0400 0100  ZISPIMG.........
+00000010: 9716 516b 0600 0000 d0d2 1900 0000 0000  ..Qk............
 ```
 
 ### Sections
@@ -153,7 +153,12 @@ to a multiple of 8. An image holds, in this order:
    the file, its constants as references, its jump tables, each slot's
    name as a reference, its source positions, the slots that hold a
    function `flet` or `labels` bound, as a count and then each slot's
-   number, and its source file's name.
+   number, its source file's name, and its machine code: a key, or 0
+   when it has none, then the counts of its relocations and call sites,
+   the source file its call sites were written in, the length of the
+   code, the code, each relocation as an offset, a kind and an 8-byte
+   operand, and each call site, as a fasl holds them. A relocation's
+   operand is a reference to the symbol, or the number of the constant.
 3. **Packages** (kind 3): a count, then for each package its name, its
    nicknames, and the indices of the packages it uses.
 4. **Objects** (kind 4): a count, then each object as a tag and its
@@ -165,14 +170,14 @@ to a multiple of 8. An image holds, in this order:
    logical pathname hosts as an object index.
 
 The first section follows the header at offset 32. Its kind is 1 and its
-payload is `0x2de9` bytes. The payload starts with the native count,
-`0x24e`, then the first native: its place `0x2f`, a name length of 6,
+payload is `0x2e03` bytes. The payload starts with the native count,
+`0x24f`, then the first native: its place `0x2f`, a name length of 6,
 and `APPEND`:
 
 ```sh
 $ xxd -s 32 -l 48 inventory.zimg
-00000020: 0100 0000 0000 0000 e92d 0000 0000 0000  .........-......
-00000030: 4e02 0000 2f00 0000 0600 0000 4150 5045  N.../.......APPE
+00000020: 0100 0000 0000 0000 032e 0000 0000 0000  ................
+00000030: 4f02 0000 2f00 0000 0600 0000 4150 5045  O.../.......APPE
 00000040: 4e44 8a00 0000 1000 0000 2550 4143 4b41  ND........%PACKA
 ```
 
@@ -296,15 +301,18 @@ evaluating the boot sources. Loading then:
 5. goes over the objects a second time and fills in every reference,
    from the index in the file to the object made for it, which is how
    shared structure and cycles come back as they were;
-6. fills in the code's constants, rebuilds each hash table from its
-   entries, since an `eq` table hashes on addresses, and enters each
+6. fills in the code's constants, loads the machine code each code
+   holds, patching its relocations with this session's addresses, and
+   skipping it when the image's key is not this build's, rebuilds each
+   hash table from its entries, since an `eq` table hashes on addresses, and enters each
    package's present symbols;
 7. sets the state.
 
 A native's code is in the binary, not in the image: the natives section
 is the table that ties each reference to the native the loading zisp
-has of that name. Bytecode holds no machine addresses, so nothing in a
-code section needs fixing up. The objects themselves are made again in
+has of that name. Bytecode holds no machine addresses, so nothing in it
+needs fixing up. Machine code does, and its relocations name each word
+that holds one. The objects themselves are made again in
 the collected heap rather than mapped from the file, since the collector
 owns the regions it allocates from.
 
@@ -345,11 +353,13 @@ A file whose major version, or whose instruction set, is not the one
 this zisp writes signals an error before anything is made. The minor
 version changes when a section kind is added that an older loader can
 pass over by its length; an object tag cannot be skipped, so adding one
-changes the major version. This zisp writes version 4.0.
+changes the major version. Machine code came in version 4.1, at the end
+of each code section, where an older loader passes over it by the
+section's length. This zisp writes version 4.1.
 
 ```zig
 pub const MAGIC = "ZISPIMG\x00";
 pub const MAJOR: u16 = 4;
-pub const MINOR: u16 = 0;
+pub const MINOR: u16 = 1;
 ```
 

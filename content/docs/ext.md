@@ -518,7 +518,10 @@ the native backend handles every form in it: fixnum arithmetic and
 comparison, `if` and the other forms that branch, local variables and
 loops, and calls to global functions. A function with any other form
 runs as bytecode. A call to a function with machine code runs the
-machine code. `disassemble` lists its bytecode.
+machine code. `disassemble` lists its bytecode. `compile-file` saves the
+machine code in the fasl and `ext:save-image` saves it in the image, and
+both load it again in a zisp of the same build on the same machine. Any
+other zisp runs the bytecode saved with it.
 
 ```lisp
 (defun shelf-total (shelves per-shelf) (* shelves per-shelf))

@@ -52,13 +52,13 @@ copying or fixing anything up.
 | 20 | 4 | section count |
 | 24 | 8 | length of the whole file in bytes |
 
-The header of `temps.zfasl`: little-endian, version 1.1, six sections,
-792 bytes:
+The header of `temps.zfasl`: little-endian, version 1.2, six sections,
+808 bytes:
 
 ```sh
 $ xxd temps.zfasl | head -2
-00000000: 5a49 5350 4641 534c 0100 0000 0100 0100  ZISPFASL........
-00000010: 9716 516b 0600 0000 1803 0000 0000 0000  ..Qk............
+00000000: 5a49 5350 4641 534c 0100 0000 0100 0200  ZISPFASL........
+00000010: 9716 516b 0600 0000 2803 0000 0000 0000  ..Qk....(.......
 ```
 
 The instruction set word is computed at compile time in
@@ -115,18 +115,46 @@ among the file's code sections, from 0:
 | each slot's name as an object index, `0xFFFFFFFF` for a slot the compiler made | 4s |
 | each source position: the offset of its instruction, its line and its column | 12p |
 | each slot that holds a local function, by number | 4f |
+| machine code: a key, or 0 for none, then the fields below when it is not 0 | 4 |
 
-The first section of `temps.zfasl` is a code section of 84 bytes. Its
+Machine code follows when the function was compiled with
+`ext:*native-code*` true:
+
+| Field | Size |
+| --- | --- |
+| length of the machine code in bytes, m | 4 |
+| relocations, r | 4 |
+| call sites, n | 4 |
+| the source file's name: an object index, or `0xFFFFFFFF` for none | 4 |
+| the machine code | m |
+| each relocation: the offset of a word in the code, its kind, and its operand | 12r |
+| each call site: the offset the call returns to, its line, its column, and how many slots into the caller's frame the callee's frame starts | 16n |
+
+The key identifies the build that made the code and the machine it runs
+on. A loader whose build has another key, or whose machine cannot run
+machine code, skips the machine code and runs the bytecode.
+
+A relocation names an 8-byte little-endian word in the code that holds
+an address of the session that compiled it. The file holds that word as
+zero, and the loader writes the address of its own session there:
+
+| Kind | Word | Operand |
+| --- | --- | --- |
+| 1 | a symbol | the symbol, as an object index |
+| 2 | the address of a symbol's function cell | the symbol, as an object index |
+| 3 | the address of one of the function's constants | the constant's number |
+
+The first section of `temps.zfasl` is a code section of 88 bytes. Its
 fields read: no name, no parameters, flags 2, no other slots, at most 3
 values on the stack, no call sites, 5 instruction words, 2 constants, no
-jump tables, slot names, source positions or local function slots, and
-no source file name.
+jump tables, slot names, source positions or local function slots, no
+source file name, and no machine code.
 The 5 words start at `0x68` and the two constant indices, 0 and 3,
 follow them:
 
 ```sh
 $ xxd -s 0x20 -l 0x68 temps.zfasl
-00000020: 0100 0000 0000 0000 5400 0000 0000 0000  ........T.......
+00000020: 0100 0000 0000 0000 5800 0000 0000 0000  ........X.......
 00000030: ffff ffff 0000 0000 0000 0000 0200 0000  ................
 00000040: 0000 0000 0300 0000 0000 0000 0500 0000  ................
 00000050: 0200 0000 0000 0000 0000 0000 0000 0000  ................
@@ -186,17 +214,17 @@ const Tag = enum(u8) {
 };
 ```
 
-The objects section of `temps.zfasl` starts at `0x158`. It holds 20
+The objects section of `temps.zfasl` starts at `0x168`. It holds 20
 objects (`0x14`). The first is tag 12, a compiled function of code
 number 1, and the second is tag 8, a string of 16 code points that
 spells `COMMON-LISP-USER`:
 
 ```sh
-$ xxd -s 0x158 -l 0x40 temps.zfasl
-00000158: 0200 0000 0000 0000 6401 0000 0000 0000  ........d.......
-00000168: 1400 0000 0c01 0000 0008 1000 0000 4300  ..............C.
-00000178: 0000 4f00 0000 4d00 0000 4d00 0000 4f00  ..O...M...M...O.
-00000188: 0000 4e00 0000 2d00 0000 4c00 0000 4900  ..N...-...L...I.
+$ xxd -s 0x168 -l 0x40 temps.zfasl
+00000168: 0200 0000 0000 0000 6401 0000 0000 0000  ........d.......
+00000178: 1400 0000 0c01 0000 0008 1000 0000 4300  ..............C.
+00000188: 0000 4f00 0000 4d00 0000 4d00 0000 4f00  ..O...M...M...O.
+00000198: 0000 4e00 0000 2d00 0000 4c00 0000 4900  ..N...-...L...I.
 ```
 
 A symbol with a home package is interned in the package of that name
@@ -217,9 +245,9 @@ each of the file's two forms. Code 1 is the body of `c->f`, which the
 first form makes a function of:
 
 ```sh
-$ xxd -s 0x2d0 -l 0x20 temps.zfasl
-000002d0: 0300 0000 0000 0000 0c00 0000 0000 0000  ................
-000002e0: 0200 0000 0000 0000 0200 0000 0000 0000  ................
+$ xxd -s 0x2e0 -l 0x20 temps.zfasl
+000002e0: 0300 0000 0000 0000 0c00 0000 0000 0000  ................
+000002f0: 0200 0000 0000 0000 0200 0000 0000 0000  ................
 ```
 
 **Groups** (kind 4) is a count, the same as the top-level section's,
@@ -233,10 +261,10 @@ to 8 and codes 0 and 1, and the second form needs every object, up to 20
 (`0x14`), and every code, up to 3:
 
 ```sh
-$ xxd -s 0x2f0 temps.zfasl
-000002f0: 0400 0000 0000 0000 1400 0000 0000 0000  ................
-00000300: 0200 0000 0900 0000 0200 0000 1400 0000  ................
-00000310: 0300 0000 0000 0000                      ........
+$ xxd -s 0x300 temps.zfasl
+00000300: 0400 0000 0000 0000 1400 0000 0000 0000  ................
+00000310: 0200 0000 0900 0000 0200 0000 1400 0000  ................
+00000320: 0300 0000 0000 0000                      ........
 ```
 
 ## Loading
@@ -261,8 +289,8 @@ it signals the error, and `c->f` stays undefined:
 The loader then builds every code object with its constants unfilled.
 For each top-level function in turn, it makes the objects the function's
 group adds in two passes (each one, then what each cons and vector
-refers to), fills in the constants of the code the group adds, and calls
-the function. A file without a groups section, which zisp wrote before
+refers to), fills in the constants of the code the group adds, loads
+the machine code that code holds, and calls the function. A file without a groups section, which zisp wrote before
 version 1.1, has every object made before the first function runs.
 
 `(load "name")` with no type in the name, where no file has that name as
@@ -340,8 +368,10 @@ not know, using its length. The count of slots that hold a local
 function was a zero field before, so an older fasl reads as having none,
 and an older loader passes over the slot numbers by the section's length.
 The groups section came in version 1.1. An older loader passes over it
-and makes every object before the first form runs. This zisp writes
-version 1.1.
+and makes every object before the first form runs. Machine code came in
+version 1.2, at the end of each code section. An older loader passes
+over it by the section's length, and a code section without it reads as
+having none. This zisp writes version 1.2.
 
 ```zig
 pub const MAGIC = "ZISPFASL";

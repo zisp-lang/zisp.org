@@ -1288,6 +1288,15 @@ defines, gets machine code of its own on the same terms. A reference to
 a variable of an enclosing function is not among the forms the backend
 handles.
 
+The code holds addresses of the session that compiled it in three
+places: a symbol, the function cell of a symbol a call reaches, and a
+constant slot of the function. Each is an 8-byte word, in the literal
+pool after the code on aarch64 and in a `movabs` on x86_64, and the
+assembler records its offset as a relocation. A fasl or an image saves
+the code with those words zeroed, and the loader writes its own
+session's addresses there before it maps the code
+([FASL format](/docs/fasl-format)).
+
 Native code is called by the VM, or by other native code, with its
 arguments in the first slots of a VM stack frame. The VM enters it
 through `enter(ctx, frame, code)`, a C function that saves the
