@@ -1282,20 +1282,31 @@ nothing), `jump`, `branch`, `return`, the generic and `fix_` arithmetic
 and comparison ops, `eq`, `not`, and `call_global` in `single` or
 `tail` mode. A function holding any other op, or a value kept as an
 `sf` or `mv`, stays bytecode. So does a function that makes a closure,
-or one with `&optional`, `&rest` or `&key` parameters.
+or one with `&optional`, `&rest` or `&key` parameters. A lambda inside the
+function, such as the one a `defun` in a compiled top-level form
+defines, gets machine code of its own on the same terms. A reference to
+a variable of an enclosing function is not among the forms the backend
+handles.
 
 Native code is called by the VM, or by other native code, with its
-arguments in the first slots of a VM stack frame. Its arguments are, in
-the platform's C calling convention:
+arguments in the first slots of a VM stack frame. The VM enters it
+through `enter(ctx, frame, code)`, a C function that saves the
+registers native code keeps for the whole run, loads them, and calls
+`code`:
 
-- the address of a context record, `native.Context`, with fields
-  `limit` (the highest VM stack address a frame may reach), `floor`
-  (the lowest machine stack address native code may reach), `err`,
-  `nil`, `t`, the addresses of the runtime entries `fallback`, `call`
-  and `primary`, and the VM and the evaluator;
-- the address of the frame's slot 0.
+- the context register gets `ctx`, the address of a context record,
+  `native.Context`, with fields `limit` (the highest VM stack address a
+  frame may reach), `floor` (the lowest machine stack address native
+  code may reach), `err`, `nil`, `t`, the addresses of the runtime
+  entries `fallback`, `call`, `primary` and `retarget`, the VM and the
+  evaluator, `entry`, the address of the frame the VM entered native
+  code with, and `fp` and `frame`, described under native frames in
+  backtraces below;
+- the NIL and T registers get `nil` and `t`;
+- the frame register gets `frame`, the address of the frame's slot 0.
 
-It returns two words, in x0 and x1 on aarch64 and rax and rdx on
+Native code never changes the context, NIL and T registers, and returns
+with the frame register as it found it. It returns two words, in x0 and x1 on aarch64 and rax and rdx on
 x86_64: a value and a status. Status 0 means the value is the one value
 returned. Status 1 means the values are in the evaluator's values
 register. Status 2 means an error is in flight, its `@intFromError` in
@@ -1310,7 +1321,11 @@ The runtime entries return a value and a status the same way:
   symbol's function cell, for a callee that has no native code or does
   not take that many arguments;
 - `primary(ctx)` gives the primary value of the values register, after
-  a callee returned status 1 where one value is wanted.
+  a callee returned status 1 where one value is wanted;
+- `retarget(ctx, function, count)` makes the call the VM entered native
+  code for stand for `function` with `count` arguments, keeping the call
+  it replaces as a tail caller, as a bytecode tail call does. A direct
+  tail call from that frame calls it before jumping.
 
 Each takes its arguments from frame slots. The entry sets the VM stack
 top to the slot past the last argument, so a collection marks every
@@ -1319,22 +1334,23 @@ slot below it.
 A call to a global function loads the symbol's function cell and checks
 that it holds a function with native code that takes exactly as many
 arguments as the call passes. When it does, the call stores the
-arguments to the slots past the frame's own and calls the native entry
-with those slots as the callee's frame, with no VM frame in between.
-Otherwise it goes through `call`. A call in `tail` mode that takes the
-direct path copies the arguments down to the frame's first slots,
-restores the registers and the machine stack as its caller had them,
-and jumps to the callee's entry, so the callee's frame replaces this
-one and a loop of tail calls runs in constant stack.
+function to the slot past the frame's own and the arguments to the slots
+after it, moves the frame register to the arguments' slots, calls the
+native entry, and moves the frame register back. There is no VM frame
+in between, and the callee's function is in the slot just below its
+frame. Otherwise it goes through `call`. A call in `tail` mode that
+takes the direct path copies the arguments down to the frame's first
+slots, pops its machine frame, and jumps to the callee's entry, so the
+callee's frame replaces this one and a loop of tail calls runs in
+constant stack.
 
 ### Registers and slots
 
-aarch64 keeps the context in x19 and the frame address in x20. When the
-function reads NIL or T, x21 and x22 hold them. Values are allocated to
-x2 through x14, and x15, x16 and x17 are scratch. x86_64 keeps the
-context in rbx and the frame in r12, NIL and T in r13 and r14 when
-read, allocates values to rcx, rdx, rsi, rdi, r8 and r9, and uses rax,
-r10 and r11 as scratch.
+aarch64 keeps the context in x19, the frame address in x20, and NIL and
+T in x21 and x22. Values are allocated to x2 through x14, and x15, x16
+and x17 are scratch. x86_64 keeps the context in rbx, the frame in r12,
+and NIL and T in r13 and r14, allocates values to rcx, rdx, rsi, rdi, r8
+and r9, and uses rax, r10 and r11 as scratch.
 
 Allocation is a linear scan over each value's live interval, from a
 liveness pass over the blocks in order. The pool registers are ones the
@@ -1358,6 +1374,13 @@ them. Either check failing returns status 2 with `StackExhausted`. When
 the entry block needs none of this, the setup moves into the blocks
 that do, so the base case of a recursive function returns without it.
 
+A function pushes a machine frame, the caller's frame pointer and its
+return address, at its start. When the setup has moved out of the entry
+block and no block runs both before the setup and after it, the machine
+frame moves with the setup, and the blocks before it return with no
+machine frame at all. A slow path in the entry block then pushes the
+machine frame for its runtime call and pops it before going back.
+
 A slow path, the code a primitive runs when its operands are not
 fixnums or its result overflows, is placed after the function body, so
 the fixnum case falls through. A compare used only by a branch, or by a
@@ -1366,6 +1389,37 @@ the fixnum case falls through. A compare used only by a branch, or by a
 aarch64 loads a constant that does not fit an immediate, such as the
 address of a symbol's function cell, from a literal pool after the
 code.
+
+### Native frames in backtraces
+
+A call from native code to native code pushes no entry onto the calls
+in progress, which `backtrace` and the debugger read. The VM pushes one
+for the native function it calls, and the rest are listed when native
+code makes a runtime call:
+
+- before calling `fallback` or `call`, native code stores its machine
+  frame pointer and its frame's address in the context record, as `fp`
+  and `frame`;
+- the runtime entry walks from there to the frame the VM entered native
+  code with, which the context record holds as `entry`. Each native
+  frame's function is in the slot below the frame, its arguments are its
+  first slots, and its caller's frame pointer and return address are in
+  its machine frame. The call that returns there records how many slots
+  into the caller's frame the callee's frame starts, which gives the
+  caller's frame. A direct tail call from a frame past `entry`
+  stores the new function in that slot, and a call through `call` stores
+  NIL in it;
+- the code each return address falls in is found by address among the
+  code with machine code the evaluator keeps, and the call that returns
+  there gives the position the call was written at. `compile` records
+  that position for each call when it makes the machine code;
+- the entry lists those calls before running, and takes them off again
+  when it returns or a non-local exit leaves it.
+
+A non-local exit, a `throw`, a `return-from` or `go` to an enclosing
+form, or a condition handled outside, leaves native frames as a status
+of 2 that each one returns to its caller, so nothing walks them to
+unwind.
 
 `load` in `src/compiler/executable_memory.zig` maps memory, copies a
 function's machine code into it, and makes it executable:
@@ -1529,12 +1583,9 @@ the two registers that hold the constants.
 aarch64:
 
 ```
-sum_below:                          ; x0 = context, x1 = slot 0
-    stp   x29, x30, [sp, #-0x30]!
+sum_below:                          ; x19 = context, x20 = slot 0
+    stp   x29, x30, [sp, #-0x10]!   ; machine frame
     mov   x29, sp
-    stp   x19, x20, [sp, #0x10]
-    mov   x19, x0                   ; context
-    mov   x20, x1                   ; frame
     mov   x16, sp                   ; setup: machine stack
     ldr   x17, [x19, #0x8]          ;   against floor
     cmp   x16, x17
@@ -1543,9 +1594,8 @@ sum_below:                          ; x0 = context, x1 = slot 0
     ldr   x17, [x19]                ;   against limit
     cmp   x16, x17
     b.hi  exhausted
-    ldr   x16, [x19, #0x18]         ;   NIL
-    str   x16, [x20, #0x8]          ;   to slots 1
-    str   x16, [x20, #0x10]         ;   and 2
+    str   x21, [x20, #0x8]          ;   NIL to slots 1
+    str   x21, [x20, #0x10]         ;   and 2
     mov   x2, #0x0                  ; %1
     mov   x3, #0x0                  ; %2
     mov   x17, x2                   ; edge B0 to B1
@@ -1557,8 +1607,7 @@ B1:
     b.lt  B4
     mov   x0, x3                    ; return SUM
     mov   x1, #0x0                  ; status: one value
-    ldp   x19, x20, [sp, #0x10]
-    ldp   x29, x30, [sp], #0x30
+    ldp   x29, x30, [sp], #0x10
     ret
 B4:
     adds  x15, x3, x2               ; %8 = fix_add SUM, I
@@ -1574,6 +1623,8 @@ add_overflow:
     str   x3, [x20, #0x18]          ; operands to slots 3
     str   x2, [x20, #0x20]          ;   and 4
     str   x2, [x20, #0x8]           ; save I to slot 1
+    str   x29, [x19, #0x60]         ; machine frame to fp
+    str   x20, [x19, #0x68]         ; frame to frame
     mov   x0, x19
     mov   x1, #0x0                  ; fallback +
     add   x2, x20, #0x18
@@ -1587,6 +1638,8 @@ add_overflow:
 inc_overflow:
     str   x2, [x20, #0x18]          ; operand to slot 3
     str   x3, [x20, #0x10]          ; save SUM to slot 2
+    str   x29, [x19, #0x60]
+    str   x20, [x19, #0x68]
     mov   x0, x19
     mov   x1, #0x7                  ; fallback 1+
     add   x2, x20, #0x18
@@ -1602,29 +1655,23 @@ exhausted:
     str   x16, [x19, #0x10]         ;   to err
     mov   x1, #0x2                  ; status: failed
 epilogue:
-    ldp   x19, x20, [sp, #0x10]
-    ldp   x29, x30, [sp], #0x30
+    ldp   x29, x30, [sp], #0x10
     ret
 ```
 
 x86_64, System V:
 
 ```
-sum_below:                          ; rdi = context, rsi = slot 0
-    push  rbp
+sum_below:                          ; rbx = context, r12 = slot 0
+    push  rbp                       ; machine frame
     mov   rbp, rsp
-    push  rbx
-    push  r12
-    mov   rbx, rdi                  ; context
-    mov   r12, rsi                  ; frame
     cmp   rsp, qword ptr [rbx + 0x8]   ; setup: machine stack against floor
     jb    exhausted
     lea   rax, [r12 + 0x28]         ;   end of slot 4
     cmp   rax, qword ptr [rbx]      ;   against limit
     ja    exhausted
-    mov   rax, qword ptr [rbx + 0x18]  ;   NIL
-    mov   qword ptr [r12 + 0x8], rax   ;   to slots 1
-    mov   qword ptr [r12 + 0x10], rax  ;   and 2
+    mov   qword ptr [r12 + 0x8], r13   ;   NIL to slots 1
+    mov   qword ptr [r12 + 0x10], r13  ;   and 2
     xor   ecx, ecx                  ; %1
     xor   edx, edx                  ; %2
     mov   r11, rcx                  ; edge B0 to B1
@@ -1636,8 +1683,6 @@ B1:
     jl    B4
     mov   rax, rdx                  ; return SUM
     xor   edx, edx                  ; status: one value
-    pop   r12
-    pop   rbx
     pop   rbp
     ret
 B4:
@@ -1656,6 +1701,8 @@ add_overflow:
     mov   qword ptr [r12 + 0x18], rdx  ; operands to slots 3
     mov   qword ptr [r12 + 0x20], rcx  ;   and 4
     mov   qword ptr [r12 + 0x8], rcx   ; save I to slot 1
+    mov   qword ptr [rbx + 0x60], rbp  ; machine frame to fp
+    mov   qword ptr [rbx + 0x68], r12  ; frame to frame
     mov   rdi, rbx
     xor   esi, esi                  ; fallback +
     lea   rdx, [r12 + 0x18]
@@ -1670,6 +1717,8 @@ add_overflow:
 inc_overflow:
     mov   qword ptr [r12 + 0x18], rcx  ; operand to slot 3
     mov   qword ptr [r12 + 0x10], rdx  ; save SUM to slot 2
+    mov   qword ptr [rbx + 0x60], rbp
+    mov   qword ptr [rbx + 0x68], r12
     mov   rdi, rbx
     mov   esi, 0x7                  ; fallback 1+
     lea   rdx, [r12 + 0x18]
@@ -1685,14 +1734,12 @@ exhausted:
     mov   qword ptr [rbx + 0x10], 0xab ; StackExhausted to err
     mov   edx, 0x2                  ; status: failed
 epilogue:
-    pop   r12
-    pop   rbx
     pop   rbp
     ret
 ```
 
-The three pushes and the return address leave the stack 16-byte aligned
-at each `call`, as System V requires. 0xab is
+The push of `rbp` and the return address leave the stack 16-byte
+aligned at each `call`, as System V requires. 0xab is
 `@intFromError(error.StackExhausted)` in the build the listings come
 from.
 

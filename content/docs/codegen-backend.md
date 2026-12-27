@@ -125,24 +125,24 @@ TAK-BYTECODE 9 49.3 ms
 | macOS, aarch64, 2026-10-24 | 54.4 to 63.3 ms | 2.2 to 2.4 ms | 1.6 to 1.7 ms | 101 to 204 ms |
 
 After the hand-rolled backend was written, the whole script, run three
-times on 2026-12-25 with a `-Doptimize=ReleaseFast` build of zisp:
+times with a `-Doptimize=ReleaseFast` build of zisp:
 
 ```sh
 $ zig build -Doptimize=ReleaseFast
 $ tests/run-codegen-tak.sh
-ZIG-CC build 68 ms
-TAK-C boxed 9 1.9 ms, unboxed 9 1.3 ms
-TAK-BYTECODE 9 51.2 ms
-TAK-NATIVE 9 3.3 ms
+ZIG-CC build 67 ms
+TAK-C boxed 9 1.9 ms, unboxed 9 1.4 ms
+TAK-BYTECODE 9 51.3 ms
+TAK-NATIVE 9 3.2 ms
 ```
 
 | Measured on | Bytecode | Native | C, tagged | C, unboxed |
 | --- | --- | --- | --- | --- |
-| macOS, aarch64, 2026-12-25 | 51.2 to 52.0 ms | 3.3 to 3.5 ms | 1.9 to 2.0 ms | 1.3 to 1.4 ms |
+| macOS, aarch64, 2026-12-26 | 51.3 to 52.6 ms | 3.0 to 3.2 ms | 1.9 to 2.0 ms | 1.3 to 1.4 ms |
 | Debian, x86_64, 2026-12-25 | 259.4 ms | 17.4 ms | 11.4 ms | 8.7 ms |
 
-Native TAK takes about 1.8 times as long as the tagged C version on
-aarch64 and 1.5 times as long on x86_64, and runs about 15 times as
+Native TAK takes about 1.6 times as long as the tagged C version on
+aarch64 and 1.5 times as long on x86_64, and runs 15 to 17 times as
 fast as bytecode on both.
 
 The build time is for one file of three functions, from starting `zig
@@ -194,8 +194,8 @@ at `-O2`, so the expectation is code between bytecode and LLVM's.
 **Hand-rolled.** Not measured at the time. A simple code generator
 without a register allocator of note would also land between bytecode
 and LLVM's output, closer to bytecode the less work goes into it.
-Measured since, above: native TAK runs about 15 times as fast as
-bytecode and takes about 1.8 times as long as tagged C.
+Measured since, above: native TAK runs 15 to 17 times as fast as
+bytecode and takes about 1.6 times as long as tagged C.
 
 ## Dependency cost
 
