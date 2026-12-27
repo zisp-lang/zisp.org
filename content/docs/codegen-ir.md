@@ -23,6 +23,12 @@ The passes, in order:
    x86_64 or aarch64. A function the native backend cannot compile yet is lowered
    to bytecode.
 
+The `disassemble` listings on this page, other than the one under
+[Native code](#native-code), are bytecode alone, from functions compiled
+with `ext:*native-code*` bound to NIL. With it true, the default, a
+function the native backend handles also gets machine code, and
+`disassemble` lists that after the bytecode.
+
 ## Functions, blocks and values
 
 An IR function belongs to one `Lambda` of the tree. It has:
@@ -1275,8 +1281,8 @@ The tag on the stack and the values in the register, then `throw`.
 ## Native code
 
 `src/compiler/native.zig` makes machine code for a function from its IR
-when `EXT:*NATIVE-CODE*` is true at `compile` time and the target is
-aarch64 or x86_64. It handles parameters, constants, copies,
+when `EXT:*NATIVE-CODE*` is true at `compile` time, which it is by
+default, and the target is aarch64 or x86_64. It handles parameters, constants, copies,
 `box_bool`, `save_state` (which native code does not need, so it emits
 nothing), `jump`, `branch`, `return`, the generic and `fix_` arithmetic
 and comparison ops, `eq`, `not`, and `call_global` in `single` or
@@ -1451,6 +1457,82 @@ does. A branch offset is in bytes from the start of the branch on both.
 encoded form. The build assembles them with `zig cc`, and a test
 compares the encoders' bytes with the assembler's, instruction by
 instruction.
+
+`src/compiler/decode_aarch64.zig` and `src/compiler/decode_x86_64.zig`
+turn those forms back into assembler text, which is what `disassemble`
+lists. A word or byte in any other form is listed as `.word` or
+`.byte`. A test decodes the bytes `zig cc` assembled from the two `.s`
+files and compares each line with the source line.
+
+`disassemble` lists the machine code after the bytecode, under a
+heading with the architecture and the length in bytes. Each line has
+the instruction's offset in bytes. On aarch64 the literal pool follows
+the instructions as `.quad` words. A word that holds an address of the
+session is listed as zero, as a fasl saves it, with a note saying what
+the loader puts there: `function` and the symbol for a function cell,
+`symbol` and the symbol for a symbol, or `constant` and the slot for a
+constant. A call to a global function compiled from a file has a note
+with the line it was written on:
+
+```lisp
+(defun shelf-total (shelves per-shelf)
+  (+ shelves per-shelf))
+(compile 'shelf-total)
+(disassemble 'shelf-total)
+(shelf-total 12 48)                       ; => 60
+```
+
+On aarch64:
+
+```listing
+Disassembly of SHELF-TOTAL
+2 required, 0 optional, 0 locals
+    0  LOAD_LOCAL 0  ; SHELVES
+    1  LOAD_LOCAL 1  ; PER-SHELF
+    2  ADD
+    3  RETURN
+Machine code, aarch64, 156 bytes
+    0  ldr x16, [x20]
+    4  ldr x17, [x20, #8]
+    8  orr x15, x16, x17
+   12  tst x15, #0x7
+   16  b.ne .+24
+   20  adds x2, x16, x17
+   24  b.vs .+16
+   28  mov x0, x2
+   32  movz x1, #0x0
+   36  ret
+   40  str x16, [x20, #16]
+   44  str x17, [x20, #24]
+   48  stp x29, x30, [sp, #-16]!
+   52  add x29, sp, #0
+   56  add x16, sp, #0
+   60  ldr x17, [x19, #8]
+   64  cmp x16, x17
+   68  b.lo .+68
+   72  add x16, x20, #32
+   76  ldr x17, [x19]
+   80  cmp x16, x17
+   84  b.hi .+52
+   88  str x29, [x19, #96]
+   92  str x20, [x19, #104]
+   96  mov x0, x19
+  100  movz x1, #0x0
+  104  add x2, x20, #16
+  108  movz x3, #0x2
+  112  ldr x16, [x19, #40]
+  116  blr x16
+  120  cbnz x1, .+28
+  124  mov x2, x0
+  128  ldp x29, x30, [sp], #16
+  132  b .-104
+  136  movz x16, #0xab
+  140  str x16, [x19, #16]
+  144  movz x1, #0x2
+  148  ldp x29, x30, [sp], #16
+  152  ret
+Constants:
+```
 
 ## Example: `sum-below`
 

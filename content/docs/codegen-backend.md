@@ -70,11 +70,12 @@ The Lisp version, from `tests/codegen/tak.lisp`:
                    (codegen-tak (1- y) z x)
                    (codegen-tak (1- z) x y))))
 
-(compile 'codegen-tak)
+(let ((ext:*native-code* nil))
+  (compile 'codegen-tak))
 ```
 
 `codegen-tak-native` has the same body and is compiled with
-`ext:*native-code*` bound to T.
+`ext:*native-code*` true, its default.
 
 Its arguments are not declared, so the bytecode uses the generic `LESS`
 and `DEC`, and each call goes through `CALL_GLOBAL` and its cache.

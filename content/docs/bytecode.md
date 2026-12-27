@@ -28,6 +28,12 @@ ext:*evaluator-mode*                      ; => :INTERPRET
 (compiled-function-p #'crate-weight)      ; => NIL
 ```
 
+The listings on this page are bytecode alone, from functions compiled
+with `ext:*native-code*` bound to NIL. With it true, the default, a
+function the native backend handles also gets machine code, and
+`disassemble` lists that after the bytecode
+([Compiler IR](/docs/codegen-ir#native-code)).
+
 ## Compiling
 
 The first pass macroexpands the form completely and resolves every
@@ -256,7 +262,8 @@ and the values it closed over. Its code holds:
 - the symbol each slot was bound for.
 
 `disassemble` lists a compiled function's instructions, one to a line
-with its offset and operands, and then its pool under `Constants:`. A
+with its offset and operands, then its machine code when it has some,
+and then its pool under `Constants:`. A
 function it is handed that is not compiled yet is compiled first. For a
 function compiled with `(debug 3)` from source read out of a file, the
 listing names the file and gives the line each call was written on.

@@ -511,22 +511,24 @@ Constants:
 
 ### `ext:*native-code*`
 
-`NIL` by default, and `T` in zisp built with `zig build
--Dnative-code=true`. When true, `compile` also makes machine code for the
-function, on macOS on aarch64 and x86_64 and on Linux on x86_64, when
-the native backend handles every form in it: fixnum arithmetic and
-comparison, `if` and the other forms that branch, local variables and
-loops, and calls to global functions. A function with any other form
-runs as bytecode. A call to a function with machine code runs the
-machine code. `disassemble` lists its bytecode. `compile-file` saves the
-machine code in the fasl and `ext:save-image` saves it in the image, and
-both load it again in a zisp of the same build on the same machine. Any
+`T` by default on macOS on aarch64 and x86_64 and on Linux on x86_64,
+and `NIL` on other hosts and in zisp built with `zig build
+-Dnative-code=false`. When true, `compile` and `compile-file` also make
+machine code for a function when the native backend handles every form
+in it: fixnum arithmetic and comparison, `if` and the other forms that
+branch, local variables and loops, and calls to global functions. A
+function with any other form runs as bytecode. A call to a function
+with machine code runs the machine code. `disassemble` lists its
+bytecode and then its machine code. `compile-file` saves the machine
+code in the fasl and `ext:save-image` saves it in the image, and both
+load it again in a zisp of the same build on the same machine. Any
 other zisp runs the bytecode saved with it.
 
 ```lisp
 (defun shelf-total (shelves per-shelf) (* shelves per-shelf))
-(let ((ext:*native-code* t))
-  (compile 'shelf-total))
+(compile 'shelf-total)                              ; machine code
+(let ((ext:*native-code* nil))
+  (compile 'shelf-total))                           ; bytecode alone
 (shelf-total 12 48)                                 ; => 576
 ```
 
@@ -911,7 +913,7 @@ compilation or top-level form.
 | `ext:*gc-verbose*` | Whether each collection prints what it reclaimed | `NIL` | [The collector](/docs/gc) |
 | `ext:*evaluator-mode*` | `:compile` compiles each top-level form, anything else interprets | `:INTERPRET` | [Bytecode](/docs/bytecode) |
 | `ext:*derive-function-types*` | Whether calls to compiled global functions are typed by their derived result type | `NIL` | [Bytecode](/docs/bytecode) |
-| `ext:*native-code*` | Whether `compile` makes machine code for the functions the native backend handles | `NIL` | [Compiler IR](/docs/codegen-ir) |
+| `ext:*native-code*` | Whether `compile` makes machine code for the functions the native backend handles | `T` | [Compiler IR](/docs/codegen-ir) |
 | `ext:*tco-frame-counter*` | A symbol macro, not a variable: the number of calls in progress | Computed on each read | [Conditions](/docs/conditions) |
 
 `ext:*gc-nursery-bytes*` is the only one unbound in a fresh session:
@@ -920,5 +922,5 @@ compilation or top-level form.
 (list *gc-trigger* *gc-major-floor* *gc-verbose*)   ; => (8388608 1048576 NIL)
 (boundp '*gc-nursery-bytes*)                        ; => NIL
 (list ext:*evaluator-mode* ext:*derive-function-types* ext:*native-code*)
-; => (:INTERPRET NIL NIL)
+; => (:INTERPRET NIL T)
 ```

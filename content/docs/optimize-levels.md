@@ -14,6 +14,12 @@ which sets them inside it. Each quality is 0, 1, 2 or 3, and every one is
 
 What follows is everything each level changes.
 
+The listings on this page are bytecode alone, from functions compiled
+with `ext:*native-code*` bound to NIL. With it true, the default, a
+function the native backend handles also gets machine code, and
+`disassemble` lists that after the bytecode
+([Compiler IR](/docs/codegen-ir#native-code)).
+
 ## Safety
 
 At 0, a call does not check how many arguments it was passed. A missing
