@@ -211,6 +211,13 @@ over, which is what the marker in its first word is for. An object
 region is walked instead, because a card can start part way through a
 block, and a region with no dirty card is not walked at all.
 
+A minor collection that cannot copy, one that runs inside an
+allocation, marks the nursery from the cards instead. It traces each
+object on a dirty card before it reads the next, so the marker's
+worklist holds what one object reaches rather than every slot of every
+object on a dirty card. A loop that keeps millions of spilled conses
+would otherwise grow that worklist past the size of the heap.
+
 ## Marking
 
 Mark bits live in a bitmap on the region, one bit per 8-byte granule,

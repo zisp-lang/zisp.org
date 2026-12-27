@@ -65,7 +65,7 @@ Each example below is a top-level form in a file passed to
 
 Writes everything the session holds to the file *path* and returns `T`.
 `zisp --image path` starts a later session from that file instead of
-from the boot sources. *path* must be a string. Variable values,
+from the image zisp holds. *path* must be a string. Variable values,
 function definitions and the current settings of variables such as
 `ext:*evaluator-mode*` all come back. [Image format](/docs/image-format)
 describes the file, and [the command line](/docs/cli) the `--image`
@@ -127,7 +127,7 @@ exit=2
 ```
 
 An executable saved without `:toplevel` takes the options `zisp`
-takes, and starts from its image in place of the boot sources:
+takes, and starts from its own image:
 
 ```sh
 $ zisp -q --batch --eval '(defun shelf-count () 12)' --eval '(ext:save-image "stock" :executable t)'

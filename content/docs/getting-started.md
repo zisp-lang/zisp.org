@@ -57,9 +57,11 @@ cd zisp
 zig build -Doptimize=ReleaseFast
 ```
 
-`zig build` writes the binary to `zig-out/bin/zisp`. Without
-`-Doptimize` it builds in Debug mode, which is slower to run and checks
-more. The ANSI test suite is a git submodule under `vendor/ansi-test/`.
+`zig build` writes the binary to `zig-out/bin/zisp`. It then runs that
+binary once to compile the standard functions written in Lisp and saves
+them with it as an executable, as described in
+[Image format](/docs/image-format#executables). Without `-Doptimize` it
+builds in Debug mode, which is slower to run and checks more. The ANSI test suite is a git submodule under `vendor/ansi-test/`.
 It is needed only for `zig build ansi-test`, and
 `git submodule update --init --recursive` fetches it.
 
@@ -334,27 +336,28 @@ describes the file, and [Bytecode](/docs/bytecode) the code in it.
 ## Saving an image and starting from it
 
 `ext:save-image` writes the whole session to a file. `--image` starts a
-new session from that file instead of from the boot sources:
+new session from that file instead of from the image zisp holds:
 
 ```sh
 $ zisp -q --batch --load units.lisp --eval '(ext:save-image "units.zimg")'
 T
 $ ls -lh units.zimg
--rw-r--r--@ 1 gd  wheel   1.5M Dec 10 17:32 units.zimg
+-rw-r--r--@ 1 gd  wheel   2.1M Dec 27 16:10 units.zimg
 $ zisp -q --image units.zimg --batch --eval '(celsius->fahrenheit 37)'
 493/5
 ```
 
 The functions from `units.lisp` are in the new session without loading
-the file. Starting from an image also skips reading the boot sources:
+the file. zisp itself starts from an image the build saved with it, so
+starting from `units.zimg` takes as long as starting zisp alone:
 
 ```sh
 $ time zisp -q --batch --eval '(+ 1 2)'
 3
-zisp -q --batch --eval '(+ 1 2)'  0.03s user 0.00s system 96% cpu 0.035 total
+zisp -q --batch --eval '(+ 1 2)'  0.00s user 0.00s system 79% cpu 0.006 total
 $ time zisp -q --image units.zimg --batch --eval '(+ 1 2)'
 3
-zisp -q --image units.zimg --batch --eval '(+ 1 2)'  0.00s user 0.00s system 79% cpu 0.006 total
+zisp -q --image units.zimg --batch --eval '(+ 1 2)'  0.00s user 0.00s system 77% cpu 0.007 total
 ```
 
 [Guide: saving an image](/docs/guide-saved-image) builds an application

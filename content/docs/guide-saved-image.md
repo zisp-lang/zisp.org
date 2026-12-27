@@ -163,7 +163,7 @@ session:
 ```sh
 $ zisp -q --batch --load build-image.lisp
 $ ls -lh reorder.zimg
--rw-r--r--@ 1 gd  wheel   2.4M Dec 10 17:42 reorder.zimg
+-rw-r--r--@ 1 gd  wheel   2.9M Dec 27 16:09 reorder.zimg
 ```
 
 The image holds every package and everything reachable from them: the
@@ -246,34 +246,35 @@ does not stop at the first run.
 (main *command-line-arguments*)
 ```
 
-The first line is zisp starting from its boot sources and evaluating one
-form, for comparison:
+The first line is zisp evaluating one form with no application, for
+comparison:
 
 ```sh
 $ ./average-ms zisp -q --batch --eval '(+ 1 2)'
-  33.2 ms  zisp -q --batch --eval (+ 1 2)
+   6.8 ms  zisp -q --batch --eval (+ 1 2)
 $ ./average-ms zisp from-source.lisp inventory.csv 5
-  84.6 ms  zisp from-source.lisp inventory.csv 5
+  30.8 ms  zisp from-source.lisp inventory.csv 5
 $ ./average-ms zisp from-fasl.lisp inventory.csv 5
-  67.1 ms  zisp from-fasl.lisp inventory.csv 5
+  19.5 ms  zisp from-fasl.lisp inventory.csv 5
 $ ./average-ms zisp --image reorder.zimg run.lisp inventory.csv 5
-   9.0 ms  zisp --image reorder.zimg run.lisp inventory.csv 5
+   9.4 ms  zisp --image reorder.zimg run.lisp inventory.csv 5
 $ ./average-ms zisp -q --image reorder.zimg --batch --eval '(+ 1 2)'
-   8.9 ms  zisp -q --image reorder.zimg --batch --eval (+ 1 2)
+   9.3 ms  zisp -q --image reorder.zimg --batch --eval (+ 1 2)
 ```
 
 | Run | Average |
 | --- | --- |
-| zisp alone, from the boot sources | 33.2 ms |
-| the application from source | 84.6 ms |
-| the application from fasls | 67.1 ms |
-| the application from the image | 9.0 ms |
-| the image with no application work | 8.9 ms |
+| zisp alone | 6.8 ms |
+| the application from source | 30.8 ms |
+| the application from fasls | 19.5 ms |
+| the application from the image | 9.4 ms |
+| the image with no application work | 9.3 ms |
 
-Starting from the image skips reading the boot sources, loading the
-application, and parsing the catalog. The image run is faster than zisp
-with no application at all, because the boot sources are not read
-either. These numbers are from the `zisp` binary used for this manual
+Starting from the image skips loading the application and parsing the
+catalog. zisp alone starts from the image the build saved with it, so
+the image run takes 2.6 ms more than zisp alone, the time to load what
+the application and the catalog add to the image. These
+numbers are from the `zisp` binary used for this manual
 on macOS on Apple silicon. [Image format](/docs/image-format) has the
 times for the ReleaseFast, ReleaseSafe and Debug builds.
 

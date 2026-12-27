@@ -7,7 +7,7 @@ toc: true
 ---
 `(ext:save-image "file.zimg")` writes everything a Lisp session holds to
 a file, and `zisp --image file.zimg` starts a session from it instead of
-from the boot sources. This document describes the file.
+from the image zisp holds. This document describes the file.
 
 `inventory.lisp` defines a variable and a compiled function, then saves
 the session:
@@ -60,8 +60,9 @@ What does not go in:
   positions;
 - finalizers;
 - the contents of streams. A console stream is made again as a console
-  stream reading or writing the new session's terminal, and any other
-  stream comes back closed.
+  stream reading or writing the new session's terminal. A synonym,
+  two-way, echo, broadcast or concatenated stream comes back open with
+  the same parts, and a file or string stream comes back closed.
 
 A file stream saved open comes back closed, and the console streams are
 open:
@@ -361,6 +362,13 @@ flag set, it calls the function in place of reading its options.
 A save from a program that holds an image copies only the program, so
 the new file holds one image. A trailer that names more bytes than the
 file holds is not a trailer, and zisp starts from the boot sources.
+
+The `zisp` that `zig build` installs is an executable of this kind. The
+build runs the runtime it compiled on `scripts/standard-image.lisp`,
+which compiles every function the boot sources define and saves the
+session with `:executable t`. A build for an OS or CPU other than the
+build machine's, or with `-Dfreestanding=true`, installs the runtime
+alone, which starts from the boot sources.
 
 ## Versions
 
