@@ -69,9 +69,14 @@ knows which variables are ever assigned, and it finds a form's type from:
   `ext:*derive-function-types*` is true. It is NIL to begin with, since a
   global function can be redefined to return something else. A call
   typed this way has its result checked against the type where safety is
-  above 0.
+  above 0;
+- an `aref` of an array declared `(simple-array single-float ...)`,
+  `(array single-float ...)` or `(vector single-float ...)`, which is a
+  single-float. Its result is checked where safety is above 0, since
+  zisp's arrays hold any object whatever their element type.
 
-The types it uses are fixnums within a range, and single-floats.
+The types it uses are fixnums within a range, single-floats, and
+arrays declared to hold single-floats.
 Ranges follow the arithmetic, so a sum or product known to stay within
 the fixnums is a fixnum. Compiling a global function, with `defun` in
 compiled code or with `compile` and a name, records the type its body

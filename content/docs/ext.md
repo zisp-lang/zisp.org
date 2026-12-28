@@ -567,8 +567,10 @@ Constants:
 and `NIL` on other hosts and in zisp built with `zig build
 -Dnative-code=false`. When true, `compile` and `compile-file` also make
 machine code for a function when the native backend handles every form
-in it: fixnum arithmetic and comparison, `if` and the other forms that
-branch, local variables and loops, and calls to global functions. A
+in it: fixnum arithmetic and comparison, single-float arithmetic and
+comparison on declared floats, `if` and the other forms that branch,
+local variables and loops, conses and lists, reads and writes of vector
+elements, and calls to global functions. A
 function with any other form runs as bytecode. A call to a function
 with machine code runs the machine code. `disassemble` lists its
 bytecode and then its machine code. `compile-file` saves the machine

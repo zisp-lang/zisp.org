@@ -67,7 +67,7 @@ function.
 | Representation | Bits | Holds |
 | --- | --- | --- |
 | `val` | a tagged word, as [Value tagging](/docs/tagging) lays it out | any Lisp object |
-| `sf` | an IEEE 754 binary32 number in the low 32 bits | a single-float, unboxed |
+| `sf` | a tagged word, the same as the `val` | a single-float the compiler knows is one |
 | `bool` | a condition, true or false | the result of a test that has not been made into T or NIL |
 | `mv` | the values register | the values a form returned, every one of them |
 | `saved` | the values register's contents and count, held in the frame | values put aside while other code runs |
@@ -81,15 +81,17 @@ fixnum boxed costs nothing. Only multiplication untags one operand. A
 double-float, bignum, ratio or complex is a `val` pointing into the
 heap.
 
-A single-float is a `val` with its bits in the high 32. Unboxing one is
-a shift right by 32 and boxing one a shift left by 32 and an or of the
-tag 110, so boxing never allocates. Arithmetic is done on `sf` values,
-which sit in floating-point registers in native code.
+A single-float is a `val` with its bits in the high 32 and the tag 110
+in the low 3, so boxing never allocates. An `sf` value is the same word,
+and `box_sf` and `unbox_sf` emit no code. In native code an `sf_` op
+shifts each operand right by 32 into a floating-point register, works
+there, and shifts the result left by 32 and ors in the tag.
 
 ### Types
 
 Every value carries one of the types `infer.zig` uses: `unknown`, a
-fixnum range `fixnum[lo,hi]`, or `single_float`. A type is a claim the
+fixnum range `fixnum[lo,hi]`, `single_float`, or `single_float_array`
+for an array declared to hold single-floats. A type is a claim the
 compiler relies on, and the representation follows from it.
 
 - Building copies each node's type onto the value it defines.
@@ -115,6 +117,9 @@ it, and an `sf` result that flows into an op that takes a `val` gets a
 `box_sf` after it. Representation selection then removes checks that
 cannot fail and moves the boxing out of loops:
 
+- a call in `multiple` mode whose every reader is an `mv_ref 0` or an
+  `mv_primary` becomes a call in `single` mode, and the readers read its
+  result;
 - an `mv_ref j` or `mv_primary` of a `to_mv` or a `values` is replaced
   by the operand it reads, or by `const NIL` when there is no such
   operand, and the `to_mv` or `values` is removed once nothing reads
@@ -1288,12 +1293,13 @@ The tag on the stack and the values in the register, then `throw`.
 `src/compiler/native.zig` makes machine code for a function from its IR
 when `EXT:*NATIVE-CODE*` is true at `compile` time, which it is by
 default, and the target is aarch64 or x86_64. It handles parameters, constants, copies,
-`box_bool`, `save_state` (which native code does not need, so it emits
-nothing), `jump`, `branch`, `return`, the generic and `fix_` arithmetic
-and comparison ops, `eq`, `not`, `car`, `cdr`, `cons`, `check_type`,
-`load_global`, `store_global`, `load_function`, and `call_global` in
-`single` or `tail` mode. A function holding any other op, or a value kept as an
-`sf` or `mv`, stays bytecode. So does a function that makes a closure,
+`box_bool`, `box_sf`, `unbox_sf`, `save_state` (which native code does
+not need, so it emits nothing), `jump`, `branch`, `return`, the
+generic, `fix_` and `sf_` arithmetic and comparison ops, `eq`, `not`,
+`car`, `cdr`, `cons`, `check_type`, `load_global`, `store_global`,
+`load_function`, and `call_global` in `single` or `tail` mode. A
+function holding any other op, or a value kept as an `mv`, stays
+bytecode. So does a function that makes a closure,
 or one with `&optional`, `&rest` or `&key` parameters. A lambda inside the
 function, such as the one a `defun` in a compiled top-level form
 defines, gets machine code of its own on the same terms. A reference to
@@ -1423,9 +1429,21 @@ when it holds the unbound marker. `store_global` stores to the value
 cell. `cons` takes a cell from the heap's cons window, described in
 [The collector](/docs/gc), by moving the window's top 16 bytes up, and
 goes to the slow path when the window has no cell left. The slow path
-refills the window. A compare used only by a
+refills the window. `sf_add`, `sf_sub` and `sf_mul` go to the slow path
+when the result is infinite or not a number, or when a product of two
+floats that are not zero is zero, and the standard function signals the
+error. An `sf_` compare is false when an operand is not a number. A compare used only by a
 branch, or by a `not` used only by a branch, becomes one compare and
 conditional branch.
+
+A `call_global` of `aref` or `svref` with one index, or of `%set-aref`
+or `%set-svref`, which `setf` of them expands to, reads or writes the
+element inline when the first argument is a vector of rank 1 that is
+not displaced and the index is a fixnum below its length. `svref` and
+`%set-svref` also need a simple vector, and `%set-aref` a vector of
+element type T. A write is inline only for a value that is not a
+pointer, since storing a pointer needs the collector's write barrier.
+Anything else makes the call.
 
 A block that a later block jumps back to, the head of a loop, starts by
 loading the interrupt word and going to a slow path when it is not
