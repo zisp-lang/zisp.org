@@ -524,7 +524,9 @@ local is still good afterwards. A torture collection runs the same way.
 Conses come from a window of reserved cells in the young cons region,
 8 KB at a time, which compiled code takes cells from without calling the
 runtime. When the window is used up, the runtime refills it from a run
-of dead cells, or else from the region's bump pointer. Every collection
+of dead cells. With no run left it hands out a single dead cell, and
+with none of those it refills the window from the region's bump
+pointer. Every collection
 gives the cells the window has not handed out back to the region first.
 Under torture the window holds one cell, so every cons is made by the
 runtime, where a collection can run.

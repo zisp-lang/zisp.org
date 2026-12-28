@@ -275,10 +275,11 @@ caller uses the return value. In zisp, `delete`, `delete-if` and
 `delete-if-not` take the deleted conses out of a list they are given and
 return it from its first kept cons, so the original list's first cons
 holds what is left after it. Given a vector or string, they return a new
-one and leave the argument as it was. `nreverse`, `sort` and
+one and leave the argument as it was. `nreverse` turns a list's own
+conses around, so the list's first cons ends up last. `sort` and
 `stable-sort` build a new list when given a list and leave the original
-list as it was. Given a vector or string, they store the result into the
-argument and return it.
+list as it was. Given a vector or string, all three store the result
+into the argument and return it.
 
 ```lisp
 (let* ((orig (list 1 2 3 2))
@@ -294,7 +295,7 @@ argument and return it.
 ; => (#(2 3) #(1 2 3))
 (let ((l (list 1 2 3)))
   (list (nreverse l) l))
-; => ((3 2 1) (1 2 3))
+; => ((3 2 1) (1))
 (let ((v (vector 3 1 2)))
   (sort v #'<)
   v)

@@ -1297,7 +1297,8 @@ default, and the target is aarch64 or x86_64. It handles parameters, constants, 
 not need, so it emits nothing), `jump`, `branch`, `return`, the
 generic, `fix_` and `sf_` arithmetic and comparison ops, `eq`, `not`,
 `car`, `cdr`, `cons`, `check_type`, `load_global`, `store_global`,
-`load_function`, and `call_global` in `single` or `tail` mode. A
+`load_function`, and `call_global` and `call` in `single` or `tail`
+mode. A
 function holding any other op, or a value kept as an `mv`, stays
 bytecode. So does a function that makes a closure,
 or one with `&optional`, `&rest` or `&key` parameters. A lambda inside the
@@ -1444,6 +1445,13 @@ not displaced and the index is a fixnum below its length. `svref` and
 element type T. A write is inline only for a value that is not a
 pointer, since storing a pointer needs the collector's write barrier.
 Anything else makes the call.
+
+A `call` puts the function it calls in the slot before the arguments,
+where a direct call keeps its callee, and calls its machine code
+directly when it is a function with machine code taking that many
+arguments, as `call_global` does with a symbol's function. Anything
+else, a symbol included, goes through the runtime, which signals
+`type-error` for a value that is not a function.
 
 A block that a later block jumps back to, the head of a loop, starts by
 loading the interrupt word and going to a slow path when it is not
