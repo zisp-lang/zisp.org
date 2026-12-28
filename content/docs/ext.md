@@ -210,24 +210,25 @@ often:
 (defparameter *gc-trigger* 262144)
 (defvar *start* (figure :collections))
 (dotimes (i 200000) (cons i i))
-(- (figure :collections) *start*)                   ; => 5
+(- (figure :collections) *start*)                   ; => 1
 ```
 
-The same loop at the default trigger runs 4 collections.
+The same loop at the default trigger runs no collection.
 
 ### `ext:*gc-nursery-bytes*`
 
-How many bytes the nursery may hand out. Zero turns the nursery off, so
-every allocation goes to the tenured space and every collection marks
-and sweeps. The variable is unbound in a fresh session, and the nursery
-then holds 1048576 bytes, which `room` reports as `:nursery-capacity`.
+How many bytes each of the nursery's two regions, one for conses and one
+for other objects, may hand out. Zero turns the nursery off, so every
+allocation goes to the tenured space and every collection marks and
+sweeps. The variable is unbound in a fresh session, and each region then
+holds 8388608 bytes, which `room` reports as `:nursery-capacity`.
 A value is read at the next collection. A negative value or a
 non-integer is ignored, and making the variable unbound again keeps the
 last size it set:
 
 ```lisp
 (boundp '*gc-nursery-bytes*)                        ; => NIL
-(figure :nursery-capacity)                          ; => 1048576
+(figure :nursery-capacity)                          ; => 8388608
 (defparameter *gc-nursery-bytes* 524288)
 (gc)
 (figure :nursery-capacity)                          ; => 524288
@@ -257,7 +258,7 @@ for one. The default is 1048576 (1 MB). This file keeps 60 lists of
 (- (figure :major-collections) *majors*)            ; => 0
 ```
 
-Without the `defparameter`, the same file runs 2 major collections.
+Without the `defparameter`, the same file runs 1 major collection.
 
 ### `ext:*gc-verbose*`
 

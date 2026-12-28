@@ -115,6 +115,11 @@ it, and an `sf` result that flows into an op that takes a `val` gets a
 `box_sf` after it. Representation selection then removes checks that
 cannot fail and moves the boxing out of loops:
 
+- an `mv_ref j` or `mv_primary` of a `to_mv` or a `values` is replaced
+  by the operand it reads, or by `const NIL` when there is no such
+  operand, and the `to_mv` or `values` is removed once nothing reads
+  it, so the `multiple-value-bind` that `setf` of `svref` or `aref`
+  expands to costs nothing;
 - a `check_type` whose operand is a `box_sf` or a constant that already
   has the checked type is removed;
 - a `copy` of `box_sf %x`, or of a single-float constant, becomes an
@@ -1317,8 +1322,10 @@ registers native code keeps for the whole run, loads them, and calls
   code may reach), `err`, `nil`, `t`, the addresses of the runtime
   entries `fallback`, `call`, `primary` and `retarget`, the VM and the
   evaluator, `entry`, the address of the frame the VM entered native
-  code with, and `fp` and `frame`, described under native frames in
-  backtraces below;
+  code with, `fp` and `frame`, described under native frames in
+  backtraces below, and `cons_window`, the address of the heap's cons
+  window, which holds the address of its next free cell and of the end
+  of its cells;
 - the NIL and T registers get `nil` and `t`;
 - the frame register gets `frame`, the address of the frame's slot 0.
 
@@ -1372,7 +1379,9 @@ aarch64 keeps the context in x19, the frame address in x20, and NIL and
 T in x21 and x22. Values are allocated to x2 through x14, and x15, x16
 and x17 are scratch. x86_64 keeps the context in rbx, the frame in r12,
 and NIL and T in r13 and r14, allocates values to rcx, rdx, rsi, rdi, r8
-and r9, and uses rax, r10 and r11 as scratch.
+and r9, and uses rax, r10 and r11 as scratch. A `cons` also uses x0 and
+x1 on aarch64, and r15 on x86_64, which `enter` saves, to hold the cons
+window's address and end.
 
 Allocation is a linear scan over each value's live interval, from a
 liveness pass over the blocks in order. The pool registers are ones the
@@ -1411,7 +1420,10 @@ included. `check_type` tests the tag for `fixnum`, `single-float`,
 `cons` and `list`, and goes to the slow path for any other type.
 `load_global` and `load_function` load the cell and go to the slow path
 when it holds the unbound marker. `store_global` stores to the value
-cell. `cons` always goes to the slow path. A compare used only by a
+cell. `cons` takes a cell from the heap's cons window, described in
+[The collector](/docs/gc), by moving the window's top 16 bytes up, and
+goes to the slow path when the window has no cell left. The slow path
+refills the window. A compare used only by a
 branch, or by a `not` used only by a branch, becomes one compare and
 conditional branch.
 

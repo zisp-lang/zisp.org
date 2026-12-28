@@ -6,9 +6,8 @@ description: "The generational collector: blocks, the nursery, the card table, m
 toc: true
 ---
 There are two generations. Everything is allocated in the nursery, a
-pair of regions handed out by bump pointers and sharing a 1 MB budget:
-one holds conses and one holds the objects that carry a header, so
-either can be walked. A collection copies whatever is still reachable
+pair of 8 MB regions handed out by bump pointers: one holds conses and
+one holds the objects that carry a header, so either can be walked. A collection copies whatever is still reachable
 there into the tenured space and puts the bump pointers back to zero, so
 a program that makes garbage and drops it pays nothing for the garbage.
 
@@ -29,15 +28,15 @@ least 64 MB. A loop that makes large arrays and drops them reclaims them
 as it goes, even though each array's header takes only a few bytes of a
 region.
 
-A fresh session has run seven minor collections loading its boot
-sources and no major one. `(room)` prints the live bytes and the
-collection count, then returns the property list:
+A fresh session starts from the image zisp holds and has run no
+collection. `(room)` prints the live bytes and the collection count,
+then returns the property list:
 
 ```lisp
 (defvar *stats* (room))
-;; prints: 1173096 live bytes, 7 collections
+;; prints: 0 live bytes, 0 collections
 (list (getf *stats* :collections) (getf *stats* :major-collections))
-; => (7 0)
+; => (0 0)
 ```
 
 Objects come out of 64 KB regions rather than one host allocation each,
@@ -472,7 +471,10 @@ served from the tenured space and records the spill, and a collection
 runs ahead of the next allocation once enough has been handed out since
 the last one. Enough is the largest of three figures: half a nursery, a
 quarter of what is live, and four times what the last collection read
-from dirty cards.
+from dirty cards. When the last collection found more than half of the
+young cons region dead, the first spill makes the next collection due
+at once, since collecting then reclaims most of the region and a spilled
+cons stays in the tenured space until a major collection.
 
 The test is `nurseryDue` in `src/runtime/gc.zig`:
 
@@ -486,6 +488,7 @@ pub fn nurseryDue(self: *const Allocator) bool {
         return self.stats.bytes_since_collection > self.collect_threshold;
     }
     if (!self.nursery_spilled) return false;
+    if (self.young_conses_reclaimed) return true;
     const since = @max(
         self.nursery_capacity / 2,
         self.stats.live_bytes / 4,
@@ -506,7 +509,7 @@ collection reclaims it. That bounds what the cards can cost: a
 collection reads at most a byte of them for every four allocated.
 
 That collection reclaims the nursery in place rather than copying, so
-the loop goes on reusing the same megabyte. Survivors are promoted by
+the loop goes on reusing the same nursery. Survivors are promoted by
 the next copy, at the top of the form after.
 
 A collection also runs from inside an allocation, once the nursery has
@@ -514,9 +517,17 @@ handed out its budget and a young allocation has had to come out of the
 tenured space instead. Moving is not safe there, so that one marks and
 sweeps in place: the nursery keeps its bump pointers where they are and
 what died in it goes onto free lists of its own, which the next young
-allocation draws from before the bump pointer. Nothing changes address,
-so a value in a Zig local is still good afterwards. A torture collection
-runs the same way.
+allocation draws from before the bump pointer. Dead conses next to each
+other are kept as one run. Nothing changes address, so a value in a Zig
+local is still good afterwards. A torture collection runs the same way.
+
+Conses come from a window of reserved cells in the young cons region,
+8 KB at a time, which compiled code takes cells from without calling the
+runtime. When the window is used up, the runtime refills it from a run
+of dead cells, or else from the region's bump pointer. Every collection
+gives the cells the window has not handed out back to the region first.
+Under torture the window holds one cell, so every cons is made by the
+runtime, where a collection can run.
 
 Each generation has its own free lists. A tenured allocation is never
 served out of a nursery block, so an object the collector copied out of
@@ -538,7 +549,7 @@ collection count to `*standard-output*`. `(room t)` prints every figure.
 
 `*gc-trigger*` starts at 8388608, `*gc-major-floor*` at 1048576 and
 `*gc-verbose*` at NIL. `*gc-nursery-bytes*` is unbound until a program sets
-it, and the nursery holds 1048576 bytes until then. With the nursery off and a 1 MB trigger, a loop that
+it, and each nursery region holds 8388608 bytes until then. With the nursery off and a 1 MB trigger, a loop that
 makes 200000 conses is reclaimed by major collections alone:
 
 ```lisp
@@ -552,26 +563,26 @@ makes 200000 conses is reclaimed by major collections alone:
 ; => 3
 ```
 
-`(room t)` in a fresh session prints the figures below. The times differ
-from run to run.
+`(room t)` in a fresh session prints the figures below. No collection
+has run yet, so the times are zero.
 
 ```
-LIVE-BYTES: 1173096
-NURSERY-BYTES: 404648
-NURSERY-CAPACITY: 1048576
-PROMOTED: 26595
-REGION-BYTES: 3801088
-REGIONS: 13
-FREE-BLOCKS: 146
-FREE-BYTES: 3664
-FREE-CONSES: 22412
-BYTES-SINCE-COLLECTION: 325920
-ALLOCATIONS: 293733
-COLLECTIONS: 7
+LIVE-BYTES: 0
+NURSERY-BYTES: 688632
+NURSERY-CAPACITY: 8388608
+PROMOTED: 0
+REGION-BYTES: 16777216
+REGIONS: 2
+FREE-BLOCKS: 0
+FREE-BYTES: 0
+FREE-CONSES: 0
+BYTES-SINCE-COLLECTION: 659072
+ALLOCATIONS: 27377
+COLLECTIONS: 0
 MAJOR-COLLECTIONS: 0
-GC-TIME-NS: 5189458
-GC-PAUSE-MAX-NS: 1046750
-GC-PAUSES: 0 0 0 4 3 0 0 0
+GC-TIME-NS: 0
+GC-PAUSE-MAX-NS: 0
+GC-PAUSES: 0 0 0 0 0 0 0 0
 ```
 
 Among those figures are what the collector has cost: `:gc-time-ns` is
