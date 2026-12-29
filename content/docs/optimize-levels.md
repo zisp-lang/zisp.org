@@ -106,7 +106,9 @@ At 1 and 2, those functions are compiled to their instructions: `+`,
 `-` and `*` of two or more arguments, `<`, `>`, `<=`, `>=` and `=` of
 two, `1+`, `1-`, `eq`, `cons`, `car`, `cdr`, `not` and `null`. `list`
 of one or more arguments, and `list*` of two or more, are compiled to a
-`cons` for each cell, made after every argument is evaluated.
+`cons` for each cell, made after every argument is evaluated. `caar`
+through `cddddr` are compiled to their `car` and `cdr` instructions,
+innermost letter first, so `(caddr x)` is `(car (cdr (cdr x)))`.
 `(funcall #'name ...)` is compiled as a call to `name`. `mapcar` of one
 list is compiled to a loop that conses each result onto a list and
 reverses it with `nreverse` at the end, and calls a function given as

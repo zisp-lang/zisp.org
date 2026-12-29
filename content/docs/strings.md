@@ -2,7 +2,7 @@
 title: "Strings"
 slug: strings
 order: 16
-description: "Strings as character vectors: character range, case conversion, fill pointers, and bytes at the boundary."
+description: "Strings as character vectors: character range, case conversion, fill pointers, symbol names, and bytes at the boundary."
 toc: true
 ---
 A string is a contiguous block of characters, one character per byte. The
@@ -89,6 +89,19 @@ uppercases to `#\Ÿ` at U+0178. A string element has only a byte, so
 `string-upcase` leaves that one character alone rather than storing a code
 it cannot hold. Every other Latin-1 letter maps within the byte range and
 converts normally.
+
+## Symbol names
+
+`symbol-name` makes a symbol's name string the first time it is asked
+for and returns that same string on every later call. `string` of a
+symbol returns it too. CLHS leaves the consequences undefined when that
+string is modified, so copy it before changing it.
+
+```lisp
+(eq (symbol-name 'car) (symbol-name 'car))   ; => T
+(eq (string 'car) (symbol-name 'car))        ; => T
+(string-downcase (symbol-name 'car))         ; => "car", a new string
+```
 
 ## Bytes at the boundary
 

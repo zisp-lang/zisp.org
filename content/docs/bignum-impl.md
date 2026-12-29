@@ -116,12 +116,19 @@ objects:
 
 ## Allocation
 
-Results are computed into a `Managed` backed by the heap's allocator and
-the limbs are then handed to the bignum object without copying. The heap is
-an arena today, so the `Managed` bookkeeping is abandoned rather than freed.
-A real collector will need the limb block to be traced as a leaf; the limb
-pointer is stored in the object for that reason rather than being allocated
-inline.
+Addition, subtraction, multiplication, truncating division and `gcd` read
+their operands where they are: a bignum's own limbs, or the limbs of a
+fixnum written into a small buffer on the stack. The result is computed
+into limbs on the stack when 64 of them are enough, which covers numbers
+of up to 4096 bits, and into limbs from the heap's storage otherwise.
+`normalize` then returns a fixnum or copies the result into a new bignum.
+
+`+`, `-` and `*` on integers alone add, subtract or multiply them in
+turn. Only when a ratio is among the arguments do they go through
+numerators and denominators and reduce the result by its `gcd`.
+
+The limbs sit outside the object, in the heap's storage, and the object's
+finalizer frees them when the bignum dies.
 
 The current `allocBignum` in `src/runtime/heap.zig` copies the limbs into
 the heap's storage allocator before it makes the object:

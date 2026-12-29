@@ -258,8 +258,10 @@ its cdr before its car, so the car is visited first and walking down a
 list keeps one entry on the worklist rather than one for every cell. The mark bit
 doubles as the record of what has been descended into, so a cycle stops
 on its second visit. Two things live outside the collected heap and
-need their own visited sets: symbols, which come from the interner's
-arena, and environment frames, which a closure holds by pointer.
+have no mark bit. A symbol, which comes from the interner's arena,
+records the number of the last walk that descended into it, and each
+walk of the heap takes a new number. An environment frame, which a
+closure holds by pointer, goes into a visited set.
 
 ## Sweeping
 
