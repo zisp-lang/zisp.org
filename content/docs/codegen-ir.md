@@ -1297,10 +1297,13 @@ default, and the target is aarch64 or x86_64. It handles parameters, constants, 
 not need, so it emits nothing), `jump`, `branch`, `return`, the
 generic, `fix_` and `sf_` arithmetic and comparison ops, `eq`, `not`,
 `car`, `cdr`, `cons`, `check_type`, `load_global`, `store_global`,
-`load_function`, and `call_global` and `call` in `single` or `tail`
-mode. A
-function holding any other op, or a value kept as an `mv`, stays
-bytecode. So does a function that makes a closure,
+`load_function`, `call_global` and `call` in `single` or `tail`
+mode, `enter_catch` and `leave`, a `landing` that nothing reads or that
+only an `mv_primary` reads, and `throw` of the `to_mv` of one value. A
+function holding any other op, or any other value kept as an `mv`, stays
+bytecode. A `catch` whose value is used as one value, or not used,
+compiles its body for one value, so its landing is read by an
+`mv_primary`. So does a function that makes a closure,
 or one with `&optional`, `&rest` or `&key` parameters. A lambda inside the
 function, such as the one a `defun` in a compiled top-level form
 defines, gets machine code of its own on the same terms. A reference to
@@ -1352,7 +1355,8 @@ The runtime entries return a value and a status the same way:
   It also allocates a cons, checks a value against a type a tag test
   does not decide, reads a global variable or function whose cell held
   the unbound marker, signaling the error if it still does, and takes a
-  waiting Ctrl-C;
+  waiting Ctrl-C. For a `catch` it establishes the catch and gives it
+  up, throws, and decides where a failure inside the catch goes;
 - `call(ctx, symbol, args, count, multiple)` calls the function in a
   symbol's function cell, for a callee that has no native code or does
   not take that many arguments;
@@ -1452,6 +1456,18 @@ directly when it is a function with machine code taking that many
 arguments, as `call_global` does with a symbol's function. Anything
 else, a symbol included, goes through the runtime, which signals
 `type-error` for a value that is not a function.
+
+`enter_catch` establishes the catch through `fallback` and keeps its id
+in a frame slot of its own. Each failure inside the catch, of a call or
+a slow path, goes to a stub that passes the id to `fallback`. That
+offers the failure to the handlers while the catch is still in force,
+as the VM does for its own handlers, and gives the catch up. A throw to
+the catch comes back as status 0 with the thrown value, and the stub
+jumps to the landing block. Anything else comes back as status 2 and
+goes to the next catch out, or out of the function. `leave` gives the
+catch up when the body returns. `enter_catch`, `leave` and `throw` are
+calls, so a value live across one, and so every value the landing
+block reads, is kept in a frame slot.
 
 A block that a later block jumps back to, the head of a loop, starts by
 loading the interrupt word and going to a slow path when it is not
