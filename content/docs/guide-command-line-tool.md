@@ -311,13 +311,17 @@ exit=64
 
 ### Errors no handler takes
 
-Without the handlers, an error reaches the top level, zisp prints the
-condition's report on standard error, and the exit code is 1. `p.lisp`
-holds `(parse-integer "ten")`:
+Without the handlers, an error reaches the top level and the exit code
+is 1. zisp prints the condition's report on standard error, then the
+file and line of the top-level form that was running and the calls in
+progress, innermost first. `p.lisp` holds `(parse-integer "ten")`:
 
 ```sh
 $ zisp p.lisp; echo "exit=$?"
 zisp: error: "ten" is not an integer in radix 10: it stops at index 0.
+zisp: in the form at p.lisp:1
+;; Backtrace:
+;;   0: (PARSE-INTEGER "ten") at p.lisp:1:1
 exit=1
 ```
 

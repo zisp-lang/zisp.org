@@ -103,7 +103,11 @@ pipe or a file, is read as it comes.
 
 `quit` and `exit` take the code as their argument. An error no handler
 takes ends the process with code 1 and prints the condition's report on
-standard error:
+standard error. When the error comes from a script, the report is
+followed by the file and line of the top-level form that was running
+and a backtrace. In the example that runs `stock.lisp`, the file defines `outer`
+to call `inner`, which takes the `car` of its argument, and then calls
+`(outer 5)` on line 4:
 
 ```sh
 $ zisp -q --batch --eval '(quit 4)'; echo $?
@@ -116,6 +120,13 @@ zisp: error: Bin A-12 is empty.
 1
 $ zisp -q --batch --load missing.lisp; echo $?
 zisp: error: File error on missing.lisp.
+1
+$ zisp stock.lisp; echo $?
+zisp: error: 5 is not of type LIST.
+zisp: in the form at stock.lisp:4
+;; Backtrace:
+;;   0: (INNER 5) at stock.lisp:2:22
+;;   1: (OUTER 5) at stock.lisp:4:1
 1
 $ zisp --bogus; echo $?
 zisp: --bogus
