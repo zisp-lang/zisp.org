@@ -230,7 +230,11 @@ condition object.
 Reading past the end of a stream is an `end-of-file`, and text the reader
 cannot make an object of a `reader-error`. Both carry the stream that was
 being read, which for `read-from-string` is a string stream over the
-string. Printing an object that cannot be read back with
+string, and for `load` a file stream naming the file. A `reader-error`
+reports the stream and what was wrong with the text, except for a package
+prefix the reader cannot resolve, whose report names the symbol and the
+package. A stream prints as its type and its identity, and a file stream
+also shows its file. Printing an object that cannot be read back with
 `*print-readably*` on is a `print-not-readable` carrying the object.
 
 ```lisp
@@ -238,6 +242,12 @@ string. Printing an object that cannot be read back with
   (end-of-file (c) (type-of (stream-error-stream c))))   ; => STRING-STREAM
 (handler-case (read-from-string ")")
   (reader-error (c) (type-of c)))                        ; => READER-ERROR
+(handler-case (read-from-string "#3(1 2 3 4)")
+  (reader-error (c) (princ-to-string c)))
+; => "Reader error on the stream #<STRING-STREAM {1079B85F8}>: The vector has 4 elements, more than its length 3."
+(handler-case (read-from-string "cl:%structure-p")
+  (reader-error (c) (princ-to-string c)))
+; => "The symbol %STRUCTURE-P is not external in the package COMMON-LISP."
 (handler-case (let ((*print-readably* t))
                 (prin1-to-string (make-hash-table)))
   (print-not-readable (c)

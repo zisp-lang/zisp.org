@@ -376,10 +376,10 @@ byte stream signal `type-error`:
   (dolist (b '(0 1 127 128 255)) (write-byte b out)))
 (with-open-file (in "readings.bin")
   (read-byte in))
-; signals TYPE-ERROR: #<stream> is not a binary input stream.
+; signals TYPE-ERROR: #<FILE-STREAM "/home/dev/readings.bin" {10A4E8688}> is not a binary input stream.
 (with-open-file (in "readings.bin" :element-type '(unsigned-byte 8))
   (read-char in))
-; signals TYPE-ERROR: #<stream> is not a character input stream.
+; signals TYPE-ERROR: #<FILE-STREAM "/home/dev/readings.bin" {10A4E8A90}> is not a character input stream.
 ```
 
 ### file-position and file-length
@@ -743,7 +743,7 @@ it. Reading the same bytes as Latin-1 gives one character per byte:
                                :if-exists :supersede)
   (dolist (b '(104 105 255 10)) (write-byte b out)))
 (with-open-file (in "bad.txt") (read-line in))
-; signals DECODING-ERROR: Byte 255 at position 2 of #<stream> does not start a UTF-8 character.
+; signals DECODING-ERROR: Byte 255 at position 2 of #<FILE-STREAM "/home/dev/bad.txt" {10A4E8C98}> does not start a UTF-8 character.
 (with-open-file (in "bad.txt" :external-format :latin-1) (read-line in))
 ; => "hiÿ", NIL
 ```

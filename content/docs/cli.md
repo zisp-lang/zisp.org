@@ -25,11 +25,11 @@ zisp [OPTIONS] [FILE [ARGS...]]
 | `--read-only FILE` | Parse FILE without evaluating; report parse-rate. |
 | `--image FILE` | Start from an image `ext:save-image` wrote, instead of the image zisp holds. |
 | `--heap-size SIZE` | Limit the heap to SIZE: a whole number of bytes, or one followed by `KB`, `MB` or `GB`. The default is half the machine's memory. See [the heap limit](/docs/gc#the-heap-limit). |
-| `--` | End of options |
+| `--` | End of options. Every later argument is bound to `*command-line-arguments*`. |
 
 Options and positional arguments are processed left to right. `--eval` and
-`--load` run in command-line order. A bare `FILE` positional (or one after
-`--`) is treated as a script, the same as `--script FILE`. After processing,
+`--load` run in command-line order. A bare `FILE` positional is treated as a
+script, the same as `--script FILE`. After processing,
 the REPL starts unless `--batch` was given or a script ran. `(quit N)` / `(exit
 N)` and uncaught errors set the process exit code.
 
@@ -146,8 +146,7 @@ zisp script.lisp arg1 arg2
 
 A script finds the arguments after its file name in
 `*command-line-arguments*`, as a list of strings. The variable is
-`ext:*command-line-arguments*`, and it is `NIL` when zisp runs no
-script:
+`ext:*command-line-arguments*`.
 
 ```sh
 $ cat args.lisp
@@ -165,6 +164,16 @@ like options:
 $ zisp --script args.lisp --verbose report.txt
 arguments: ("--verbose" "report.txt")
 files: 2
+```
+
+Without a script, the arguments after `--` are the command-line
+arguments, and `--eval` can read them. With nothing after `--`, or no
+`--`, the variable is `NIL`:
+
+```sh
+$ zisp --batch -e '(print ext:*command-line-arguments*)' -- a b
+
+("a" "b") ("a" "b")
 ```
 
 A script sets its own exit code with `quit`:
