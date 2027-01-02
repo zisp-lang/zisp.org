@@ -10,17 +10,26 @@ dictionary, CLHS chapter 25, and how zisp answers.
 
 ## Time
 
-`get-universal-time` reads the wall clock. No time zone is known, so
-local time is taken as UTC with no daylight saving: `decode-universal-time`
-with no time zone reports zone 0, and `encode-universal-time` with none
-encodes in it. A two-digit year passed to `encode-universal-time` is the
-one within fifty years of the current year.
+`get-universal-time` reads the wall clock. With no time zone,
+`decode-universal-time` and `get-decoded-time` give local time, the zone
+the system's `TZ` setting names in hours west of Greenwich, and whether
+daylight saving is in effect. The zone does not count daylight saving,
+so Chicago is zone 6 all year. `encode-universal-time` with no time zone
+reads its arguments as local time. A build for WebAssembly has no time
+zone database and takes local time as UTC. A two-digit year passed to
+`encode-universal-time` is the one within fifty years of the current
+year.
+
+These ran with `TZ=America/Chicago`:
 
 ```lisp
-(nth-value 8 (decode-universal-time (get-universal-time)))    ; => 0
 (decode-universal-time 3974400000)
+; => 0, 0, 18, 10, 12, 2025, 2, NIL, 6
+(decode-universal-time 3974400000 0)
 ; => 0, 0, 0, 11, 12, 2025, 3, NIL, 0
-(encode-universal-time 0 30 14 10 12 2026)                    ; => 4005901800
+(decode-universal-time (encode-universal-time 0 30 14 4 7 2026))
+; => 0, 30, 14, 4, 7, 2026, 5, T, 6
+(encode-universal-time 0 30 14 10 12 2026)                    ; => 4005923400
 (= (encode-universal-time 0 0 0 1 1 30)
    (encode-universal-time 0 0 0 1 1 2030))                    ; => T
 (nth-value 5 (decode-universal-time
